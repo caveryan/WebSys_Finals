@@ -24,6 +24,16 @@ $parts = [
 ];
 require __DIR__ . '/../includes/header.php';
 ?>
-<div class="page-header"><div><p class="eyebrow">BEGINNER FRIENDLY</p><h1>Bicycle Parts Guide</h1><p>Learn what each component does before choosing products for your build.</p></div></div>
-<div class="parts-guide-grid"><?php foreach ($parts as $index=>$part): ?><article class="content-card"><span class="guide-number"><?= sprintf('%02d',$index+1) ?></span><h3><?= h($part[0]) ?></h3><p><?= h($part[1]) ?></p></article><?php endforeach; ?></div>
+<div class="page-header">
+    <div>
+        <p class="eyebrow">BEGINNER FRIENDLY</p>
+        <h1>Bicycle Parts Guide</h1>
+        <p>Learn what each component does before choosing products for your build.</p>
+    </div>
+    <div class="parts-guide-actions">
+        <button type="button" class="user-guide-trigger" id="startUserGuide">ⓘ How to Use</button>
+        <a href="<?= h(url('expenses.php')) ?>" class="btn" data-guide="parts-purchases-link">Manage Build Purchases</a>
+    </div>
+</div>
+<div class="parts-guide-grid" data-guide="parts-guide-grid"><?php foreach ($parts as $index=>$part): ?><article class="content-card"><span class="guide-number"><?= sprintf('%02d',$index+1) ?></span><h3><?= h($part[0]) ?></h3><p><?= h($part[1]) ?></p></article><?php endforeach; ?></div>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

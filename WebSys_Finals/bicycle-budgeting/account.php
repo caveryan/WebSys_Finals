@@ -238,7 +238,9 @@ require __DIR__ . '/includes/header.php';
         <h1>Account Settings</h1>
         <p>Manage your personal account details and security.</p>
     </div>
-    <a href="<?= h(url('dashboard.php')) ?>" class="secondary-button">← Back to Dashboard</a>
+    <div class="account-page-actions">
+        <a href="<?= h(url('dashboard.php')) ?>" class="secondary-button">← Back to Dashboard</a>
+    </div>
 </section>
 
 <?php if (!empty($errors)): ?>
@@ -250,16 +252,19 @@ require __DIR__ . '/includes/header.php';
 <?php endif; ?>
 
 <div class="account-layout account-layout-wide">
+    <nav class="account-section-nav" aria-label="Account settings sections">
+        <a href="<?= h(url('account.php?section=picture')) ?>" class="<?= $section === 'picture' ? 'active' : '' ?>" <?= $section === 'picture' ? 'aria-current="page"' : '' ?>>Profile Picture</a>
+        <a href="<?= h(url('account.php?section=personal')) ?>" class="<?= $section === 'personal' ? 'active' : '' ?>" <?= $section === 'personal' ? 'aria-current="page"' : '' ?>>Personal Information</a>
+        <a href="<?= h(url('account.php?section=password')) ?>" class="<?= $section === 'password' ? 'active' : '' ?>" <?= $section === 'password' ? 'aria-current="page"' : '' ?>>Change Password</a>
+    </nav>
+
     <section class="card account-form-card account-form-card-wide">
         <?php if ($section === 'picture'): ?>
             <h2>Profile Picture</h2>
             <p class="muted-text">Upload or change the picture displayed on your account.</p>
             <div class="account-profile-preview">
-                <?php if ($pictureUrl !== ''): ?>
-                    <img src="<?= h($pictureUrl) ?>?v=<?= time() ?>" alt="Profile picture">
-                <?php else: ?>
-                    <div class="account-profile-placeholder"><?= h(strtoupper(substr($user['full_name'], 0, 1))) ?></div>
-                <?php endif; ?>
+                <img id="profilePicturePreview" src="<?= $pictureUrl !== '' ? h($pictureUrl . '?v=' . time()) : '' ?>" alt="Profile picture preview" <?= $pictureUrl === '' ? 'hidden' : '' ?>>
+                <div class="account-profile-placeholder" id="profilePicturePlaceholder" <?= $pictureUrl !== '' ? 'hidden' : '' ?>><?= h(strtoupper(substr($user['full_name'], 0, 1))) ?></div>
             </div>
             <p class="muted-text">Choose a JPG or PNG image. Maximum size: 2 MB.</p>
             <form method="POST" enctype="multipart/form-data">
@@ -268,6 +273,7 @@ require __DIR__ . '/includes/header.php';
                 <div class="form-group">
                     <label for="profile_picture">Choose Image</label>
                     <input type="file" id="profile_picture" name="profile_picture" accept=".jpg,.jpeg,.png,image/jpeg,image/png" required>
+                    <small id="profilePictureFeedback" role="status" aria-live="polite"></small>
                 </div>
                 <div class="account-form-actions">
                     <button type="submit" class="btn">Save Profile Picture</button>
@@ -332,16 +338,25 @@ require __DIR__ . '/includes/header.php';
                 <input type="hidden" name="action" value="change_password">
                 <div class="form-group">
                     <label for="current_password">Current Password</label>
-                    <input type="password" id="current_password" name="current_password" autocomplete="current-password" required>
+                    <div class="account-password-field">
+                        <input type="password" id="current_password" name="current_password" autocomplete="current-password" required>
+                        <button type="button" class="account-password-toggle" data-password-toggle="current_password" data-password-label="current password" aria-pressed="false" aria-label="Show current password">Show</button>
+                    </div>
                 </div>
                 <div class="form-group">
                     <label for="new_password">New Password</label>
-                    <input type="password" id="new_password" name="new_password" autocomplete="new-password" minlength="8" required>
+                    <div class="account-password-field">
+                        <input type="password" id="new_password" name="new_password" autocomplete="new-password" minlength="8" required>
+                        <button type="button" class="account-password-toggle" data-password-toggle="new_password" data-password-label="new password" aria-pressed="false" aria-label="Show new password">Show</button>
+                    </div>
                     <small>At least 8 characters, including uppercase, lowercase, and a number.</small>
                 </div>
                 <div class="form-group">
                     <label for="confirm_password">Confirm New Password</label>
-                    <input type="password" id="confirm_password" name="confirm_password" autocomplete="new-password" minlength="8" required>
+                    <div class="account-password-field">
+                        <input type="password" id="confirm_password" name="confirm_password" autocomplete="new-password" minlength="8" required>
+                        <button type="button" class="account-password-toggle" data-password-toggle="confirm_password" data-password-label="password confirmation" aria-pressed="false" aria-label="Show password confirmation">Show</button>
+                    </div>
                 </div>
                 <div class="account-form-actions">
                     <button type="submit" class="btn">Save New Password</button>
@@ -351,5 +366,11 @@ require __DIR__ . '/includes/header.php';
         <?php endif; ?>
     </section>
 </div>
+
+<?php
+$accountScriptPath = __DIR__ . '/assets/js/account.js';
+$accountScriptVersion = is_file($accountScriptPath) ? filemtime($accountScriptPath) : APP_VERSION;
+?>
+<script src="<?= h(url('assets/js/account.js')) ?>?v=<?= h($accountScriptVersion) ?>"></script>
 
 <?php require __DIR__ . '/includes/footer.php'; ?>

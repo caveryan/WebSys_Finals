@@ -1,6 +1,7 @@
 
 <?php
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/helpers.php';
 require_admin();
 
 $pageTitle = 'All Build Plans';
@@ -8,7 +9,68 @@ $currentPage = 'build-plans.php';
 
 $pdo = require __DIR__ . '/../config/database.php';
 
-$search = isset($_GET['search']) ? trim($_GET['search']) : '';
+$search = isset($_GET['search']) && is_string($_GET['search']) ? trim($_GET['search']) : '';
+$validStatuses = array('Planning', 'Ongoing', 'Completed', 'Cancelled');
+$statusFilter = isset($_GET['status']) && is_string($_GET['status']) && in_array($_GET['status'], $validStatuses, true)
+    ? $_GET['status']
+    : '';
+
+$conditions = array();
+$params = array();
+if ($search !== '') {
+    $conditions[] = '(
+        p.project_name LIKE ?
+        OR bp.build_name LIKE ?
+        OR bp.bicycle_type LIKE ?
+        OR bp.bicycle_brand LIKE ?
+        OR u.full_name LIKE ?
+        OR u.email LIKE ?
+    )';
+    $keyword = '%' . $search . '%';
+    $params = array($keyword, $keyword, $keyword, $keyword, $keyword, $keyword);
+}
+if ($statusFilter !== '') {
+    $conditions[] = 'p.status = ?';
+    $params[] = $statusFilter;
+}
+$whereSql = !empty($conditions) ? ' WHERE ' . implode(' AND ', $conditions) : '';
+$countStmt = $pdo->prepare("
+    SELECT COUNT(*)
+    FROM projects p
+    LEFT JOIN users u ON p.user_id = u.user_id
+    LEFT JOIN bicycles b ON p.bicycle_id = b.bicycle_id
+    LEFT JOIN builder_plans bp ON p.project_id = bp.project_id
+" . $whereSql);
+$countStmt->execute($params);
+$filteredPlans = (int)$countStmt->fetchColumn();
+
+$sortColumns = array(
+    'build' => 'COALESCE(bp.build_name, p.project_name)',
+    'bicycle' => 'b.bicycle_name',
+    'type' => 'bp.bicycle_type',
+    'owner' => 'u.full_name',
+    'parts' => 'part_count',
+    'parts_cost' => 'parts_total',
+    'budget' => 'p.budget_amount',
+    'status' => 'p.status',
+    'created' => 'p.created_at'
+);
+$requestedSort = isset($_GET['sort']) && is_string($_GET['sort']) ? $_GET['sort'] : '';
+$sortKey = isset($sortColumns[$requestedSort]) ? $requestedSort : 'created';
+$direction = isset($_GET['direction']) && is_string($_GET['direction']) && strtolower($_GET['direction']) === 'asc' ? 'ASC' : 'DESC';
+$pageSize = 25;
+$pageCount = max(1, (int)ceil($filteredPlans / $pageSize));
+$page = isset($_GET['page']) && !is_array($_GET['page']) ? max(1, min($pageCount, (int)$_GET['page'])) : 1;
+$offset = ($page - 1) * $pageSize;
+$tableFilters = array();
+if ($search !== '') {
+    $tableFilters['search'] = $search;
+}
+if ($statusFilter !== '') {
+    $tableFilters['status'] = $statusFilter;
+}
+$tableFilters['sort'] = $sortKey;
+$tableFilters['direction'] = strtolower($direction);
 
 $sql = "
     SELECT
@@ -39,32 +101,8 @@ $sql = "
         GROUP BY project_id
     ) parts ON p.project_id = parts.project_id
 ";
-
-$params = array();
-
-if ($search !== '') {
-    $sql .= "
-        WHERE p.project_name LIKE ?
-        OR bp.build_name LIKE ?
-        OR bp.bicycle_type LIKE ?
-        OR bp.bicycle_brand LIKE ?
-        OR u.full_name LIKE ?
-        OR u.email LIKE ?
-    ";
-
-    $keyword = '%' . $search . '%';
-
-    $params = array(
-        $keyword,
-        $keyword,
-        $keyword,
-        $keyword,
-        $keyword,
-        $keyword
-    );
-}
-
-$sql .= " ORDER BY p.project_id DESC";
+$sql .= $whereSql . ' ORDER BY ' . $sortColumns[$sortKey] . ' ' . $direction . ', p.project_id DESC';
+$sql .= ' LIMIT ' . (int)$pageSize . ' OFFSET ' . (int)$offset;
 
 $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
@@ -141,16 +179,22 @@ require __DIR__ . '/../includes/header.php';
             </div>
         </div>
 
-        <form method="GET" action="<?= h(url('admin/build-plans.php')) ?>" class="admin-bicycle-search">
+        <form method="GET" action="<?= h(url('admin/build-plans.php')) ?>" class="admin-bicycle-search admin-table-filters">
             <input
                 type="text"
                 name="search"
                 value="<?= h($search) ?>"
                 placeholder="Search build name, bicycle, or owner..."
             >
+            <select name="status" aria-label="Filter by plan status">
+                <option value="">All statuses</option>
+                <?php foreach ($validStatuses as $status): ?>
+                    <option value="<?= h($status) ?>" <?= $statusFilter === $status ? 'selected' : '' ?>><?= h($status) ?></option>
+                <?php endforeach; ?>
+            </select>
             <button type="submit">Search</button>
 
-            <?php if ($search !== ''): ?>
+            <?php if ($search !== '' || $statusFilter !== ''): ?>
                 <a href="<?= h(url('admin/build-plans.php')) ?>">Clear</a>
             <?php endif; ?>
         </form>
@@ -159,14 +203,15 @@ require __DIR__ . '/../includes/header.php';
             <table class="data-table admin-recent-table">
                 <thead>
                     <tr>
-                        <th>BUILD PLAN</th>
-                        <th>BICYCLE</th>
-                        <th>TYPE</th>
-                        <th>OWNER</th>
-                        <th>PARTS</th>
-                        <th>PARTS COST</th>
-                        <th>PLANNED BUDGET</th>
-                        <th>STATUS</th>
+                        <th><?= admin_sort_link('admin/build-plans.php', 'Build Plan', 'build', $sortKey, $direction, $tableFilters) ?></th>
+                        <th><?= admin_sort_link('admin/build-plans.php', 'Bicycle', 'bicycle', $sortKey, $direction, $tableFilters) ?></th>
+                        <th><?= admin_sort_link('admin/build-plans.php', 'Type', 'type', $sortKey, $direction, $tableFilters) ?></th>
+                        <th><?= admin_sort_link('admin/build-plans.php', 'Owner', 'owner', $sortKey, $direction, $tableFilters) ?></th>
+                        <th><?= admin_sort_link('admin/build-plans.php', 'Parts', 'parts', $sortKey, $direction, $tableFilters) ?></th>
+                        <th><?= admin_sort_link('admin/build-plans.php', 'Parts Cost', 'parts_cost', $sortKey, $direction, $tableFilters) ?></th>
+                        <th><?= admin_sort_link('admin/build-plans.php', 'Planned Budget', 'budget', $sortKey, $direction, $tableFilters) ?></th>
+                        <th><?= admin_sort_link('admin/build-plans.php', 'Status', 'status', $sortKey, $direction, $tableFilters) ?></th>
+                        <th><?= admin_sort_link('admin/build-plans.php', 'Created', 'created', $sortKey, $direction, $tableFilters) ?></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -204,11 +249,12 @@ require __DIR__ . '/../includes/header.php';
                                         <?= h(ucfirst($plan['status'])) ?>
                                     </span>
                                 </td>
+                                <td><?= !empty($plan['created_at']) ? h(date('M d, Y', strtotime($plan['created_at']))) : '—' ?></td>
                             </tr>
                         <?php endforeach; ?>
                     <?php else: ?>
                         <tr>
-                            <td colspan="8">
+                            <td colspan="9">
                                 <?= $search !== '' ? 'No build plans matched your search.' : 'No build plans have been saved yet.' ?>
                             </td>
                         </tr>
@@ -217,10 +263,7 @@ require __DIR__ . '/../includes/header.php';
             </table>
         </div>
 
-        <div class="admin-bicycle-footer">
-            Showing <?= number_format(count($buildPlans)) ?>
-            <?= count($buildPlans) === 1 ? 'build plan' : 'build plans' ?>.
-        </div>
+        <?= admin_pagination_markup('admin/build-plans.php', $page, $pageSize, $filteredPlans, $tableFilters) ?>
     </section>
 </div>
 

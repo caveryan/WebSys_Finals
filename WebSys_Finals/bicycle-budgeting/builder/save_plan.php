@@ -71,6 +71,7 @@ $components = array(
     'grips' => 'Grips',
     'saddle' => 'Saddle',
     'seatpost' => 'Seatpost',
+    'seat_clamp' => 'Seat Clamp',
     'wheelset' => 'Wheelset',
     'front_tire' => 'Front Tire',
     'rear_tire' => 'Rear Tire',
@@ -110,6 +111,7 @@ if (!is_array($parts) || count($parts) > count($components)) {
 }
 
 $pdo = require __DIR__ . '/../config/database.php';
+ensure_build_part_payment_schema($pdo);
 
 try {
     $pdo->beginTransaction();
@@ -205,10 +207,17 @@ try {
         $name
     ));
 
+    $paidPartsByComponent = array();
+    $stmt = $pdo->prepare('SELECT component_key, product_title, brand, product_url, source, provider_item_id, provider_sku_id, price, is_paid, paid_at FROM project_build_parts WHERE project_id = ?');
+    $stmt->execute(array($projectId));
+    foreach ($stmt->fetchAll() as $oldPart) {
+        $paidPartsByComponent[$oldPart['component_key']] = $oldPart;
+    }
+
     $stmt = $pdo->prepare('DELETE FROM project_build_parts WHERE project_id = ?');
     $stmt->execute(array($projectId));
 
-    $insert = $pdo->prepare('INSERT INTO project_build_parts (project_id, component_key, component_label, product_title, brand, price, image_url, product_url, source, provider_item_id, provider_sku_id, compatibility_json, compatibility_status, forced_incompatible) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    $insert = $pdo->prepare('INSERT INTO project_build_parts (project_id, component_key, component_label, product_title, brand, price, image_url, product_url, source, provider_item_id, provider_sku_id, compatibility_json, compatibility_status, forced_incompatible, is_paid, paid_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
 
     $catalog = $pdo->prepare('INSERT INTO parts_catalog (user_id, component_key, product_title, brand, price, image_url, product_url, source, provider_item_id, provider_sku_id, compatibility_json) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM parts_catalog WHERE user_id = ? AND source = ? AND provider_item_id = ? AND provider_sku_id = ?)');
 
@@ -251,6 +260,15 @@ try {
         $productTitle = substr($title, 0, 255);
         $label = $components[$key];
         $forced = !empty($part['forced_incompatible']) && $status === 'incompatible' ? 1 : 0;
+        $oldPart = isset($paidPartsByComponent[$key]) ? $paidPartsByComponent[$key] : null;
+        $sameProviderItem = $oldPart && $itemId !== '' && $oldPart['provider_item_id'] === $itemId &&
+            (string)$oldPart['provider_sku_id'] === (string)($skuId !== '' ? $skuId : '') &&
+            strtolower((string)$oldPart['source']) === strtolower($source);
+        $sameManualItem = $oldPart && $itemId === '' && (string)$oldPart['provider_item_id'] === '' &&
+            (string)$oldPart['product_title'] === $productTitle &&
+            (string)$oldPart['brand'] === (string)$brandValue &&
+            (string)$oldPart['product_url'] === (string)$link;
+        $keepPaid = ($sameProviderItem || $sameManualItem) && (int)$oldPart['is_paid'] === 1;
 
         $insert->execute(array(
             $projectId,
@@ -266,7 +284,9 @@ try {
             $skuId !== '' ? $skuId : null,
             $compatibilityJson,
             $status,
-            $forced
+            $forced,
+            $keepPaid ? 1 : 0,
+            $keepPaid ? $oldPart['paid_at'] : null
         ));
 
         if ($itemId !== '') {
@@ -289,6 +309,9 @@ try {
             ));
         }
     }
+
+    $stmt = $pdo->prepare("UPDATE projects SET status='Ongoing', end_date=NULL WHERE project_id=? AND user_id=? AND status='Completed' AND (NOT EXISTS (SELECT 1 FROM project_build_parts WHERE project_id=?) OR EXISTS (SELECT 1 FROM project_build_parts WHERE project_id=? AND is_paid=0))");
+    $stmt->execute(array($projectId, $userId, $projectId, $projectId));
 
     $pdo->commit();
 

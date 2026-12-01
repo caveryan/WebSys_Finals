@@ -30,6 +30,45 @@ function money($amount)
     return '₱' . number_format((float)(isset($amount) ? $amount : 0), 2);
 }
 
+function ensure_build_part_payment_schema($pdo)
+{
+    $hasPaid = $pdo->query("SHOW COLUMNS FROM project_build_parts LIKE 'is_paid'")->fetch();
+    $hasPaidAt = $pdo->query("SHOW COLUMNS FROM project_build_parts LIKE 'paid_at'")->fetch();
+    $changes = array();
+
+    if (!$hasPaid) $changes[] = 'ADD COLUMN is_paid TINYINT(1) NOT NULL DEFAULT 0 AFTER forced_incompatible';
+    if (!$hasPaidAt) $changes[] = 'ADD COLUMN paid_at DATETIME NULL AFTER is_paid';
+
+    if ($changes) {
+        $pdo->exec('ALTER TABLE project_build_parts ' . implode(', ', $changes));
+    }
+
+    $pdo->exec("CREATE TABLE IF NOT EXISTS project_build_purchase_history (
+        history_id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        project_id INT NOT NULL,
+        event_type ENUM('paid','planned','completed','reopened') NOT NULL,
+        component_label VARCHAR(100) NULL,
+        product_title VARCHAR(255) NULL,
+        brand VARCHAR(120) NULL,
+        price DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        KEY idx_build_purchase_history_project (project_id, history_id),
+        KEY idx_build_purchase_history_user (user_id, history_id),
+        CONSTRAINT fk_build_purchase_history_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE ON UPDATE CASCADE,
+        CONSTRAINT fk_build_purchase_history_project FOREIGN KEY (project_id) REFERENCES projects(project_id) ON DELETE CASCADE ON UPDATE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+    $hasHistory = $pdo->query('SELECT history_id FROM project_build_purchase_history LIMIT 1')->fetch();
+    if (!$hasHistory) {
+        $pdo->exec("INSERT INTO project_build_purchase_history (user_id,project_id,event_type,component_label,product_title,brand,price,created_at)
+            SELECT p.user_id,part.project_id,'paid',part.component_label,part.product_title,part.brand,part.price,COALESCE(part.paid_at,NOW())
+            FROM project_build_parts part
+            INNER JOIN projects p ON p.project_id=part.project_id
+            WHERE part.is_paid=1");
+    }
+}
+
 function logged_in()
 {
     return isset($_SESSION['user_id']) && (int)$_SESSION['user_id'] > 0;

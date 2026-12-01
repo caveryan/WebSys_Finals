@@ -8,12 +8,44 @@ document.addEventListener('DOMContentLoaded', () => {
     const draftKey = `bicycle-builder-draft:${config.userId || 'user'}:${config.projectId || 'new'}`;
     const money = value => '₱' + Number(value || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const allowedComponents = (type = bikeType()) => componentMap[type] || Object.keys(components);
+    let restoredDraft = null;
     try {
-        localStorage.removeItem(draftKey);
-    } catch (_) {}
-    const draft = { ...(initial.parts || {}) };
-    let selectedBicycleId = Number(initial.bicycleId || 0);
+        const saved = localStorage.getItem(draftKey);
+        if (saved) {
+            const parsed = JSON.parse(saved);
+            if (parsed && Number(parsed.projectId || 0) === Number(config.projectId || 0) &&
+                parsed.parts && typeof parsed.parts === 'object' && !Array.isArray(parsed.parts)) {
+                const parts = {};
+                Object.keys(components).forEach(key => {
+                    if (parsed.parts[key] && typeof parsed.parts[key] === 'object' && !Array.isArray(parsed.parts[key])) {
+                        parts[key] = parsed.parts[key];
+                    }
+                });
+                restoredDraft = { ...parsed, parts };
+            }
+        }
+    } catch (error) {
+        const status = $('draftSaveStatus');
+        if (status) status.textContent = 'Could not restore the local draft; the saved plan is still available.';
+    }
+    if (restoredDraft && Number(config.projectId || 0) > 0 && initial.updatedAt) {
+        const localTime = Date.parse(restoredDraft.savedAt || '');
+        const serverTime = Date.parse(initial.updatedAt);
+        if (Number.isFinite(serverTime) && (!Number.isFinite(localTime) || serverTime > localTime + 1000)) {
+            try { localStorage.removeItem(draftKey); } catch (_) {}
+            restoredDraft = null;
+            const status = $('draftSaveStatus');
+            if (status) status.textContent = 'Loaded the newer saved plan; the older local draft was cleared.';
+        }
+    }
+    const draft = { ...(initial.parts || {}), ...((restoredDraft && restoredDraft.parts) || {}) };
+    const bicycleTypes = Array.isArray(config.bikeTypes) ? config.bikeTypes : [];
+    let selectedBicycleId = Number(restoredDraft ? restoredDraft.bicycleId || 0 : initial.bicycleId || 0);
+    let previewBikeType = bicycleTypes.includes(restoredDraft && restoredDraft.bikeType) ? restoredDraft.bikeType
+        : bicycleTypes.includes(initial.bikeType) ? initial.bikeType
+            : bicycleTypes[0] || 'Custom Build';
     let activeComponent = '';
+    let assemblyStageId = restoredDraft && restoredDraft.assemblyStageId || 'frame';
     let pendingProduct = null;
     let compatibilityResult = null;
     let filterMode = 'brand';
@@ -24,10 +56,32 @@ document.addEventListener('DOMContentLoaded', () => {
     let searchProducts = [];
     let isLoadingMore = false;
     let searchRequestId = 0;
+    let previewedComponentKey = '';
+    const assemblyStageDefinitions = [
+        { id: 'frame', label: 'Frame', description: 'Start with a frame that matches your bicycle type.', components: ['frame'], required: ['frame'] },
+        { id: 'fork', label: 'Fork', description: 'Choose a fork that fits the frame and intended riding style.', components: ['fork'], required: ['fork'] },
+        { id: 'headset', label: 'Headset', description: 'Choose a headset that matches the frame and fork steerer.', components: ['headset'], required: ['headset'] },
+        { id: 'handlebar-stem', label: 'Handlebar and Stem', description: 'Set up the handlebar, stem, and grips for your riding position.', components: ['handlebar', 'stem', 'grips'], required: ['handlebar', 'stem'] },
+        { id: 'wheelset', label: 'Wheelset', description: 'Select a wheelset that matches the frame, fork, and bicycle type.', components: ['wheelset'], required: ['wheelset'] },
+        { id: 'tires', label: 'Tires', description: 'Choose front and rear tires with suitable wheel size and frame clearance.', components: ['front_tire', 'rear_tire'], required: ['front_tire', 'rear_tire'] },
+        { id: 'brakes', label: 'Brakes', description: 'Check brake type and mounting compatibility before selecting parts.', components: ['front_brake', 'rear_brake'], required: ['front_brake', 'rear_brake'] },
+        { id: 'drivetrain', label: 'Drivetrain', description: 'Choose the drivetrain parts that apply to this bicycle type.', components: ['crankset', 'bottom_bracket', 'chain', 'cassette', 'shifter', 'front_derailleur', 'rear_derailleur'], required: ['crankset', 'chain'] },
+        { id: 'seat', label: 'Seat and Seatpost', description: 'Choose a saddle, seatpost, and a matching seat clamp where available.', components: ['saddle', 'seatpost', 'seat_clamp'], required: ['saddle', 'seatpost'] },
+        { id: 'pedals-accessories', label: 'Pedals and Accessories', description: 'Finish with pedals and any bicycle-type-specific accessories.', components: ['pedals', 'motor', 'battery', 'controller', 'cargo_rack'], required: ['pedals'] }
+    ];
+    const allowedAssemblyStages = (type = bikeType()) => {
+        const allowed = new Set(allowedComponents(type));
+        return assemblyStageDefinitions.map(stage => ({
+            ...stage,
+            components: stage.components.filter(key => allowed.has(key)),
+            required: stage.required.filter(key => allowed.has(key))
+        }));
+    };
     function bikeType() {
-        return document.querySelector('.bike-type-card.selected')?.dataset.bikeType || initial.bikeType || '';
+        return $('bikeTypeValue')?.value || initial.bikeType || '';
     }
     function safeUrl(value) {
+        if (typeof value !== 'string' || value.trim() === '') return '';
         try {
             const url = new URL(value, window.location.href);
             return ['http:', 'https:'].includes(url.protocol) ? url.href : '';
@@ -54,6 +108,13 @@ document.addEventListener('DOMContentLoaded', () => {
         const element = $(id);
         if (element) element.textContent = value;
     }
+    function setElementVisible(element, visible) {
+        if (element.namespaceURI === 'http://www.w3.org/2000/svg') {
+            element.style.display = visible ? '' : 'none';
+            return;
+        }
+        element.hidden = !visible;
+    }
     function saveDraftLocally() {
         const status = $('draftSaveStatus');
         try {
@@ -67,6 +128,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 bikeModel: $('bikeModel').value,
                 budget: $('targetBudget').value,
                 parts: draft,
+                assemblyStageId,
                 savedAt: new Date().toISOString()
             }));
             if (status) status.textContent = 'Draft saved on this device';
@@ -86,27 +148,54 @@ document.addEventListener('DOMContentLoaded', () => {
             const current = order.indexOf(step);
             item.classList.toggle('active', index === current);
             item.classList.toggle('completed', index < current);
+            if (index === current) item.setAttribute('aria-current', 'step');
+            else item.removeAttribute('aria-current');
         });
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
     function setBikeType(type) {
-        document.querySelectorAll('.bike-type-card').forEach(card => {
-            card.classList.toggle('selected', card.dataset.bikeType === type);
-        });
         if (!type) return;
+        const previousType = bikeType();
+        $('bikeTypeValue').value = type;
+        if (previousType && previousType !== type) {
+            const allowed = new Set(allowedComponents(type));
+            Object.keys(draft).forEach(key => { if (!allowed.has(key)) delete draft[key]; });
+        }
         setText('typeMessage', '');
         setText('modelTitle', `Build your ${type}`);
         setText('selectedBikeType', type);
+        setText('bikeSelectionStatus', 'Selected: ' + type);
+        const selectButton = $('confirmBikeType');
+        if (selectButton) selectButton.textContent = 'Selected ✓';
         setText('bikeDiagramLabel', `${type} 2D Model`);
-        setText('componentTypeNote', type === 'BMX' || type === 'Track / Fixed Gear'
-            ? 'Single-speed component options are shown for this bicycle type.'
-            : 'The list changes based on bicycle type.');
         const allowed = new Set(allowedComponents(type));
-        document.querySelectorAll('.component-button, .bike-part-marker, .bike-component-drawing, .interactive-bike-svg > g[data-component]').forEach(element => {
-            element.hidden = !allowed.has(element.dataset.component);
+        document.querySelectorAll('.bike-part-marker, .bike-component-drawing, .interactive-bike-svg > g[data-component]').forEach(element => {
+            setElementVisible(element, allowed.has(element.dataset.component));
         });
+        if (window.renderBuilderBikeModels) window.renderBuilderBikeModels(type);
         updateSummary();
         saveDraftLocally();
+    }
+    function showSetupBikePreview(type, direction) {
+        if (!bicycleTypes.includes(type)) return;
+        previewBikeType = type;
+        const heading = $('setupBikeTypeName');
+        heading.textContent = type.toUpperCase();
+        heading.dataset.bikeType = type;
+        const artwork = document.querySelector('.bike-select-artwork');
+        const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (artwork) {
+            artwork.classList.remove('is-changing', 'from-left', 'from-right');
+            if (!reduceMotion) {
+                artwork.classList.add(direction < 0 ? 'from-left' : 'from-right', 'is-changing');
+                window.setTimeout(() => artwork.classList.remove('is-changing', 'from-left', 'from-right'), 260);
+            }
+        }
+        if (window.renderSetupBikePreview) window.renderSetupBikePreview(type);
+        const selected = bikeType() === type;
+        setText('bikeSelectionStatus', selected ? 'Selected: ' + type : 'Previewing ' + type + ' · Select to confirm');
+        const selectButton = $('confirmBikeType');
+        if (selectButton) selectButton.textContent = selected ? 'Selected ✓' : 'Select Bicycle';
     }
     function budgetValue() {
         const value = Number($('targetBudget').value || 0);
@@ -121,6 +210,7 @@ document.addEventListener('DOMContentLoaded', () => {
         { field: 'speed_count', slots: ['shifter', 'rear_derailleur', 'cassette', 'chain'] },
         { field: 'clamp_diameter', slots: ['handlebar', 'stem'] },
         { field: 'seatpost_diameter', slots: ['frame', 'seatpost'] },
+        { field: 'seat_tube_diameter', slots: ['frame', 'seat_clamp'] },
         { field: 'axle_type', slots: ['fork', 'frame', 'wheelset'] },
         { field: 'hub_spacing', slots: ['frame', 'fork', 'wheelset'] },
         { field: 'bottom_bracket_type', slots: ['frame', 'bottom_bracket'] },
@@ -150,6 +240,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     speed_count: `Gear mismatch: This ${newLabel} is ${value}-speed, but your ${oldLabel} is ${existingValue}-speed.`,
                     clamp_diameter: `Handlebar fit mismatch: The ${newLabel} uses ${value}mm, but your ${oldLabel} uses ${existingValue}mm.`,
                     seatpost_diameter: `Seatpost fit mismatch: This ${newLabel} is ${value}mm, but your ${oldLabel} requires ${existingValue}mm.`,
+                    seat_tube_diameter: `Seat clamp fit mismatch: This ${newLabel} fits ${value}mm, but your ${oldLabel} requires ${existingValue}mm.`,
                     axle_type: `Wheel and axle fit mismatch: This ${newLabel} has ${value}, but your ${oldLabel} has ${existingValue}.`,
                     hub_spacing: `Wheel and axle fit mismatch: This ${newLabel} has ${value}, but your ${oldLabel} has ${existingValue}.`,
                     bottom_bracket_type: `Bottom bracket fit mismatch: This ${newLabel} uses ${value}, but your ${oldLabel} uses ${existingValue}.`,
@@ -221,6 +312,215 @@ document.addEventListener('DOMContentLoaded', () => {
             marker.classList.toggle('has-fit-warning', flagged.has(marker.dataset.component));
         });
     }
+    function hasValidComponentSelection(key) {
+        const part = draft[key];
+        if (!part || typeof part !== 'object' || Array.isArray(part) || part.component_key !== key ||
+            typeof part.title !== 'string' || part.title.trim() === '') return false;
+        const price = part.price;
+        if (typeof price !== 'number' && (typeof price !== 'string' || price.trim() === '')) return false;
+        return Number.isFinite(Number(price)) && Number(price) >= 0;
+    }
+    function hasValidFrameSelection() {
+        return hasValidComponentSelection('frame');
+    }
+    function missingAssemblyComponents(stage) {
+        return stage.required.filter(key => !hasValidComponentSelection(key));
+    }
+    function incompatibleAssemblyComponents(stage, stages = allowedAssemblyStages()) {
+        const stageIndex = stages.findIndex(item => item.id === stage.id);
+        if (stageIndex < 0) return [];
+        const relevantParts = {};
+        stages.slice(0, stageIndex).forEach(previousStage => {
+            previousStage.components.forEach(key => {
+                if (draft[key]) relevantParts[key] = draft[key];
+            });
+        });
+        stage.components.forEach(key => {
+            if (draft[key]) relevantParts[key] = draft[key];
+        });
+        return stage.required.filter(key => {
+            const part = draft[key];
+            if (!part) return false;
+            const current = { ...relevantParts };
+            delete current[key];
+            return checkCompatibility(part, key, current).warnings.length > 0;
+        });
+    }
+    function getAssemblyStageIssues(stage, stages = allowedAssemblyStages()) {
+        return {
+            missing: missingAssemblyComponents(stage),
+            incompatible: incompatibleAssemblyComponents(stage, stages)
+        };
+    }
+    function isAssemblyStageComplete(stage, stages = allowedAssemblyStages()) {
+        if (stage.id === 'frame' && !hasValidFrameSelection()) return false;
+        const issues = getAssemblyStageIssues(stage, stages);
+        return !issues.missing.length && !issues.incompatible.length;
+    }
+    function setAssemblyStage(stageId) {
+        const stages = allowedAssemblyStages();
+        const targetIndex = stages.findIndex(stage => stage.id === stageId);
+        const currentIndex = stages.findIndex(stage => stage.id === assemblyStageId);
+        if (targetIndex < 0) return;
+        if (targetIndex > 0 && !hasValidFrameSelection()) {
+            assemblyStageId = stages[0].id;
+            updateAssemblyStageUI();
+            setText('modelMessage', 'Select a valid frame before continuing to Fork.');
+            return;
+        }
+        if (currentIndex < 0) {
+            assemblyStageId = stages[0].id;
+            updateAssemblyStageUI();
+            return;
+        }
+        if (targetIndex > currentIndex) {
+            if (targetIndex !== currentIndex + 1) {
+                setText('modelMessage', 'Complete the current stage and use Next to move through the assembly in order.');
+                return;
+            }
+            const currentStage = stages[currentIndex];
+            const issues = getAssemblyStageIssues(currentStage, stages);
+            if (issues.missing.length || issues.incompatible.length) {
+                const messages = issues.missing.map(key => 'Select ' + (components[key] || key));
+                issues.incompatible.forEach(key => messages.push('Replace ' + (components[key] || key) + ' with a compatible part'));
+                setText('modelMessage', messages.join('. ') + ' before continuing to ' + stages[targetIndex].label + '.');
+                return;
+            }
+        }
+        assemblyStageId = stageId;
+        setText('modelMessage', '');
+        updateAssemblyStageUI();
+        syncAssemblyBrowser();
+        saveDraftLocally();
+    }
+    function renderAssemblyComponentChoices(stage) {
+        const choices = $('assemblyComponentChoices');
+        if (!choices) return;
+        choices.replaceChildren();
+        stage.components.forEach(key => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'assembly-component-choice';
+            button.classList.toggle('is-current', key === activeComponent);
+            button.classList.toggle('is-selected', Boolean(draft[key]));
+            button.setAttribute('aria-pressed', String(key === activeComponent));
+            const label = document.createElement('span');
+            label.textContent = components[key] || key;
+            const state = document.createElement('small');
+            state.textContent = draft[key] ? 'Selected' : stage.required.includes(key) ? 'Required' : 'Optional';
+            button.append(label, state);
+            button.addEventListener('click', () => selectComponent(key));
+            choices.appendChild(button);
+        });
+    }
+    function updateAssemblyStageUI() {
+        const stages = allowedAssemblyStages();
+        if (!stages.length) return;
+        let stageIndex = stages.findIndex(stage => stage.id === assemblyStageId);
+        if (stageIndex < 0 || (stageIndex > 0 && !hasValidFrameSelection())) {
+            stageIndex = 0;
+            assemblyStageId = stages[0].id;
+        }
+        for (let index = 0; index < stageIndex; index += 1) {
+            if (!isAssemblyStageComplete(stages[index])) {
+                stageIndex = index;
+                assemblyStageId = stages[index].id;
+                break;
+            }
+        }
+        const stage = stages[stageIndex];
+        const nextStage = stages[stageIndex + 1];
+        const completedStages = stages.filter(item => isAssemblyStageComplete(item, stages)).length;
+        const completionPercent = Math.round((completedStages / stages.length) * 100);
+        setText('assemblyStageTitle', stage.label);
+        setText('assemblyStageDescription', stage.description);
+        setText('assemblyStageCount', completedStages + ' of ' + stages.length + ' stages completed (' + completionPercent + '%)');
+        renderAssemblyComponentChoices(stage);
+        const issues = getAssemblyStageIssues(stage, stages);
+        const statusParts = issues.missing.map(key => 'Select ' + (components[key] || key));
+        issues.incompatible.forEach(key => statusParts.push('Replace ' + (components[key] || key) + ' with a compatible part'));
+        const requirementStatus = stage.id === 'frame' && !hasValidFrameSelection()
+            ? 'Select a valid frame before continuing to Fork.'
+            : statusParts.length
+                ? statusParts.join('. ') + (nextStage ? ' before continuing to ' + nextStage.label + '.' : ' to complete this stage.')
+                : stage.required.length
+                    ? nextStage
+                        ? 'Required components selected. You can continue to ' + nextStage.label + '.'
+                        : 'Assembly complete. All required components are selected.'
+                    : 'No required components for this bicycle type.';
+        setText('assemblyStageSelectionStatus', requirementStatus);
+        const progress = $('assemblyStageProgress');
+        if (progress) {
+            progress.max = stages.length;
+            progress.value = completedStages;
+            progress.setAttribute('aria-valuetext', `Stage ${stageIndex + 1} of ${stages.length}: ${stage.label}`);
+        }
+        const previous = $('assemblyPrevious');
+        const next = $('assemblyNext');
+        if (previous) previous.disabled = stageIndex === 0;
+        if (next) {
+            next.disabled = stageIndex === stages.length - 1 || !isAssemblyStageComplete(stage, stages);
+            next.title = requirementStatus;
+            next.setAttribute('aria-describedby', 'assemblyStageSelectionStatus');
+        }
+        const allowed = new Set(allowedComponents());
+        const visibleComponents = new Set(stage.components);
+        const navigation = $('assemblyStageNavigation');
+        if (navigation) {
+            navigation.replaceChildren();
+            stages.forEach((item, index) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'assembly-stage-chip';
+                button.textContent = `${index + 1}. ${item.label}`;
+                const itemIssues = getAssemblyStageIssues(item, stages);
+                const complete = isAssemblyStageComplete(item, stages);
+                const stageStatus = !item.required.length
+                    ? 'optional components'
+                    : complete
+                        ? 'required components selected'
+                        : itemIssues.incompatible.length
+                            ? 'compatibility needs correction'
+                            : 'required components missing';
+                button.setAttribute('aria-label', 'Stage ' + (index + 1) + ': ' + item.label + ', ' + stageStatus);
+                const currentStage = stages[stageIndex];
+                const lockedForFrame = index > 0 && !hasValidFrameSelection();
+                const lockedForOrder = index > stageIndex + 1;
+                const lockedForSelection = index === stageIndex + 1 && !isAssemblyStageComplete(currentStage, stages);
+                if (lockedForFrame || lockedForOrder || lockedForSelection) {
+                    button.disabled = true;
+                    button.title = lockedForFrame
+                        ? 'Select a valid frame to unlock this stage.'
+                        : lockedForOrder
+                            ? 'Complete the earlier assembly stages in order.'
+                            : 'Select or replace the current stage components before continuing.';
+                }
+                if (item.id === stage.id) button.setAttribute('aria-current', 'step');
+                button.classList.toggle('is-complete', complete);
+                button.classList.toggle('is-current', item.id === stage.id);
+                button.addEventListener('click', () => setAssemblyStage(item.id));
+                navigation.appendChild(button);
+            });
+        }
+    }
+    function syncAssemblyBrowser() {
+        const stage = allowedAssemblyStages().find(item => item.id === assemblyStageId);
+        if (!stage) return;
+        if (!stage.components.length) {
+            searchRequestId += 1;
+            activeComponent = '';
+            searchParams = null;
+            searchProducts = [];
+            renderAssemblyComponentChoices(stage);
+            return;
+        }
+        const key = stage.required.find(item => !draft[item]) ||
+            stage.components.find(item => !draft[item]) ||
+            stage.required[0] || stage.components[0];
+        if (!key) return;
+        if (activeComponent !== key) prepareComponentSearch(key);
+        renderAssemblyComponentChoices(stage);
+    }
     function updateSummary() {
         const entries = Object.entries(draft);
         const total = totalCost();
@@ -231,65 +531,88 @@ document.addEventListener('DOMContentLoaded', () => {
         setText('modelTargetBudget', budgetValue() ? money(budgetValue()) : 'Not set');
         const list = $('modelSelectedParts');
         list.replaceChildren();
+        setText('modelSelectedCount', `${entries.length} part${entries.length === 1 ? '' : 's'}`);
         if (!entries.length) {
             const empty = document.createElement('p');
             empty.className = 'builder-empty-note';
-            empty.textContent = 'No parts added yet. Click a part on the bicycle to begin.';
+            empty.textContent = 'No parts added yet. Choose a component from the current assembly stage to begin.';
             list.appendChild(empty);
         }
         entries.forEach(([key, part]) => {
             const row = document.createElement('div');
             row.className = 'model-selected-part';
-            const imageUrl = safeUrl(part.image);
-            if (imageUrl) {
-                const image = document.createElement('img');
-                image.className = 'model-selected-part-image';
-                image.src = imageUrl;
-                image.alt = part.title || components[key];
-                image.loading = 'lazy';
-                row.appendChild(image);
-            }
+            row.appendChild(createImage(part.image, part.title || components[key], 'model-selected-part-image'));
             const details = document.createElement('div');
             details.className = 'model-selected-part-details';
             const name = document.createElement('span');
             name.textContent = components[key] || key;
             const product = document.createElement('small');
             product.textContent = part.title || 'Selected listing';
+            const brand = document.createElement('small');
+            brand.textContent = part.brand ? `Brand: ${part.brand}` : 'Brand not provided';
             const price = document.createElement('strong');
             price.textContent = money(part.price);
-            details.append(name, product);
+            details.append(name, product, brand, price);
+            const currentParts = { ...draft };
+            delete currentParts[key];
+            const selectedFit = checkCompatibility(part, key, currentParts);
+            const fit = document.createElement('small');
+            fit.className = part.forced_incompatible || selectedFit.warnings.length
+                ? 'selected-part-warning'
+                : selectedFit.unverified
+                    ? 'review-fit-note'
+                    : 'selected-part-fit';
+            fit.textContent = part.forced_incompatible || selectedFit.warnings.length
+                ? 'Fit warning — review'
+                : selectedFit.unverified
+                    ? 'Fit specifications unverified'
+                    : 'No known fit conflicts';
+            details.appendChild(fit);
             if (!allowed.has(key)) {
                 const note = document.createElement('small');
                 note.className = 'selected-part-warning';
                 note.textContent = 'Not usually used for this bicycle type';
                 details.appendChild(note);
             }
+            const actions = document.createElement('div');
+            actions.className = 'selected-part-actions';
+            const replace = document.createElement('button');
+            replace.type = 'button';
+            replace.className = 'selected-part-replace';
+            replace.textContent = 'Replace';
+            replace.addEventListener('click', () => selectComponent(key));
             const remove = document.createElement('button');
             remove.type = 'button';
             remove.className = 'selected-part-remove';
-            remove.textContent = '×';
+            remove.textContent = 'Remove';
             remove.title = `Remove ${components[key] || key}`;
             remove.addEventListener('click', () => {
                 delete draft[key];
                 updateSummary();
                 saveDraftLocally();
             });
-            row.append(details, price, remove);
+            actions.append(replace, remove);
+            row.append(details, actions);
             list.appendChild(row);
         });
         Object.keys(components).forEach(key => {
             const selected = Boolean(draft[key]);
-            document.querySelectorAll(`[data-component-status="${key}"]`).forEach(node => {
-                node.textContent = selected ? 'Selected' : 'Choose';
-            });
-            document.querySelectorAll(`.bike-part-marker[data-component="${key}"], .component-button[data-component="${key}"]`).forEach(node => {
+        document.querySelectorAll(`.bike-part-marker[data-component="${key}"]`).forEach(node => {
                 node.classList.toggle('has-part', selected);
+                node.classList.toggle('is-previewed', key === previewedComponentKey);
             });
-            document.querySelectorAll(`.bike-component-drawing[data-component="${key}"], .interactive-bike-svg > g[data-component="${key}"]`).forEach(node => {
+            document.querySelectorAll(`.bike-component-drawing[data-component="${key}"], .interactive-bike-svg > g[data-component="${key}"]:not(.bike-part-marker)`).forEach(node => {
+                const previewed = key === previewedComponentKey;
+                const genericFramePreview = key === 'frame' && !draft.frame;
+                setElementVisible(node, allowed.has(key) && (selected || previewed || genericFramePreview));
                 node.classList.toggle('is-selected', selected);
+                node.classList.toggle('is-previewed', previewed);
             });
         });
+        const wheelGuides = $('interactiveBikeSvg').querySelector('.bike-wheel-guides');
+        if (wheelGuides) setElementVisible(wheelGuides, !draft.front_tire || !draft.rear_tire);
         updateWarningMarkers();
+        updateAssemblyStageUI();
     }
     async function checkMarketplaceStatus() {
         const note = $('marketplaceConnectionNote');
@@ -317,8 +640,8 @@ document.addEventListener('DOMContentLoaded', () => {
         $('brandFilterPanel').hidden = mode !== 'brand';
         $('budgetFilterPanel').hidden = mode !== 'budget';
     }
-    function selectComponent(key) {
-        if (!components[key] || !allowedComponents().includes(key)) return;
+    function prepareComponentSearch(key) {
+        if (!components[key] || !allowedComponents().includes(key)) return false;
         searchRequestId += 1;
         isLoadingMore = false;
         const searchButton = $('builderSearchForm').querySelector('button[type="submit"]');
@@ -348,11 +671,28 @@ document.addEventListener('DOMContentLoaded', () => {
         $('builderResultsToolbar').hidden = true;
         $('builderMessage').textContent = '';
         $('builderResults').replaceChildren();
-        document.querySelectorAll('.bike-part-marker, .component-button').forEach(node => {
+        previewedComponentKey = '';
+        document.querySelectorAll('.bike-part-marker').forEach(node => {
             node.classList.toggle('active', node.dataset.component === key);
         });
         setFilterMode('brand');
+        return true;
+    }
+    function selectComponent(key) {
+        if (!components[key] || !allowedComponents().includes(key)) return;
+        const stages = allowedAssemblyStages();
+        const currentStageIndex = stages.findIndex(stage => stage.id === assemblyStageId);
+        const componentStageIndex = stages.findIndex(stage => stage.components.includes(key));
+        if (currentStageIndex < 0 || componentStageIndex < 0 || !stages[currentStageIndex].components.includes(key)) {
+            const message = componentStageIndex > currentStageIndex
+                ? 'Complete the ' + (stages[currentStageIndex] ? stages[currentStageIndex].label : 'current') + ' stage before selecting ' + components[key] + '.'
+                : 'Use Previous to return to the ' + (stages[componentStageIndex] ? stages[componentStageIndex].label : 'correct') + ' stage before changing ' + components[key] + '.';
+            setText('modelMessage', message);
+            return;
+        }
+        prepareComponentSearch(key);
         showStep('search');
+        searchMarketplace(false);
     }
     function readBudget() {
         const value = $('budgetPreset').value;
@@ -378,27 +718,79 @@ document.addEventListener('DOMContentLoaded', () => {
         return sorted;
     }
     function createImage(url, alt, className = '') {
+        const frame = document.createElement('div');
+        frame.className = 'builder-product-image-frame';
+        if (className) frame.classList.add(className);
         const imageUrl = safeUrl(url);
-        if (!imageUrl) return null;
+        if (!imageUrl) {
+            frame.classList.add('is-placeholder');
+            frame.textContent = 'Image unavailable';
+            return frame;
+        }
         const image = document.createElement('img');
         image.src = imageUrl;
         image.alt = alt;
         image.loading = 'lazy';
-        if (className) image.className = className;
-        return image;
+        image.addEventListener('error', () => {
+            frame.classList.add('is-placeholder');
+            frame.replaceChildren();
+            frame.textContent = 'Image unavailable';
+        }, { once: true });
+        frame.appendChild(image);
+        return frame;
+    }
+    function productFitSummary(product) {
+        const current = { ...draft };
+        delete current[activeComponent];
+        const result = checkCompatibility(product, activeComponent, current);
+        const metadata = jsonCompatibility(product);
+        const fit = document.createElement('div');
+        fit.className = 'builder-product-fit-note';
+        const heading = document.createElement('strong');
+        heading.textContent = result.warnings.length
+            ? 'Fit warning'
+            : result.unverified
+                ? 'Fit not verified'
+                : 'No known fit conflicts';
+        fit.classList.add(result.warnings.length ? 'has-warning' : result.unverified ? 'needs-review' : 'is-compatible');
+        const note = document.createElement('p');
+        note.textContent = result.warnings.length
+            ? result.warnings[0].message
+            : result.unverified
+                ? 'Compare the listed specifications with your selected parts before adding.'
+                : 'Available specifications match the selected parts.';
+        fit.append(heading, note);
+        const specificationLabels = {
+            wheel_size: 'Wheel size',
+            tire_width_mm: 'Tire width',
+            max_tire_width_mm: 'Max tire width',
+            brake_mount: 'Brake mount',
+            axle_type: 'Axle',
+            hub_spacing: 'Hub spacing',
+            speed_count: 'Speeds',
+            freehub_type: 'Freehub',
+            bottom_bracket_type: 'Bottom bracket',
+            seatpost_diameter: 'Seatpost diameter',
+            seat_tube_diameter: 'Seat tube diameter',
+            clamp_diameter: 'Clamp diameter'
+        };
+        const specifications = Object.keys(specificationLabels)
+            .filter(field => metadata[field] !== undefined && metadata[field] !== null && metadata[field] !== '')
+            .slice(0, 4)
+            .map(field => `${specificationLabels[field]}: ${field === 'wheel_size' && metadata.wheel_size_label
+                ? metadata.wheel_size_label
+                : `${metadata[field]}${field.indexOf('_mm') !== -1 ? ' mm' : ''}`}`);
+        if (specifications.length) {
+            const details = document.createElement('small');
+            details.textContent = specifications.join(' · ');
+            fit.appendChild(details);
+        }
+        return fit;
     }
     function createProductCard(product) {
         const card = document.createElement('article');
         card.className = 'builder-product-card live-product-card';
-        const image = createImage(product.image, product.title || 'Bicycle component');
-        if (image) {
-            card.appendChild(image);
-        } else {
-            const placeholder = document.createElement('div');
-            placeholder.className = 'builder-product-placeholder';
-            placeholder.textContent = 'No image';
-            card.appendChild(placeholder);
-        }
+        card.appendChild(createImage(product.image, product.title || 'Bicycle component'));
         const details = document.createElement('div');
         details.className = 'live-product-details';
         const title = document.createElement('h3');
@@ -412,7 +804,7 @@ document.addEventListener('DOMContentLoaded', () => {
         brand.textContent = product.brand && product.brand !== 'No Brand'
             ? `Brand: ${product.brand}`
             : 'Brand not provided';
-        details.append(title, price, seller, brand);
+        details.append(title, price, seller, brand, productFitSummary(product));
         if (Number(product.rating || 0) > 0) {
             const rating = document.createElement('p');
             rating.textContent = `Rating: ${Number(product.rating).toFixed(1)} / 5${product.review_count ? ` · ${product.review_count} review(s)` : ''}`;
@@ -446,7 +838,11 @@ document.addEventListener('DOMContentLoaded', () => {
         $('builderResultsToolbar').hidden = searchProducts.length === 0;
     }
     async function searchMarketplace(append = false) {
-        if (!activeComponent || (append && isLoadingMore)) return;
+        if (!activeComponent) {
+            $('builderMessage').textContent = 'Choose a component in Build before searching for its parts.';
+            return;
+        }
+        if (append && isLoadingMore) return;
         const extra = $('productKeyword').value.trim();
         const brand = filterMode === 'brand' ? $('productBrand').value.trim() : '';
         const maxBudget = filterMode === 'budget' ? readBudget() : '';
@@ -550,10 +946,22 @@ document.addEventListener('DOMContentLoaded', () => {
         showStep('confirm');
     }
     function renderConfirmation() {
-        if (!pendingProduct) return;
         const card = $('confirmProductCard');
         card.replaceChildren();
-        const image = createImage(pendingProduct.image, pendingProduct.title || 'Selected product');
+        const warning = $('compatibilityWarning');
+        const reviewNote = $('compatibilityReviewNote');
+        const addButton = $('confirmAddProduct');
+        const cancelButton = $('cancelProductSelection');
+        if (!pendingProduct) {
+            card.textContent = 'No part is awaiting confirmation. Choose a component and listing first.';
+            warning.hidden = true;
+            reviewNote.hidden = true;
+            addButton.hidden = true;
+            cancelButton.textContent = 'Back to Find Parts';
+            return;
+        }
+        cancelButton.textContent = 'Cancel';
+        const image = createImage(pendingProduct.image, pendingProduct.title || 'Selected product', 'builder-confirm-image');
         if (image) card.appendChild(image);
         const details = document.createElement('div');
         const title = document.createElement('h3');
@@ -567,7 +975,6 @@ document.addEventListener('DOMContentLoaded', () => {
         seller.textContent = `Seller: ${pendingProduct.seller_name || 'Marketplace seller'}`;
         details.append(title, price, component, seller);
         card.appendChild(details);
-        const warning = $('compatibilityWarning');
         const list = $('compatibilityWarningList');
         const warnings = compatibilityResult.warnings || [];
         list.replaceChildren();
@@ -577,8 +984,8 @@ document.addEventListener('DOMContentLoaded', () => {
             list.appendChild(li);
         });
         warning.hidden = warnings.length === 0;
-        $('confirmAddProduct').hidden = warnings.length > 0;
-        $('compatibilityReviewNote').hidden = warnings.length > 0 || !compatibilityResult.unverified;
+        addButton.hidden = warnings.length > 0;
+        reviewNote.hidden = warnings.length > 0 || !compatibilityResult.unverified;
     }
     function addPendingProduct(force = false) {
         if (!pendingProduct || !activeComponent) return;
@@ -606,6 +1013,7 @@ document.addEventListener('DOMContentLoaded', () => {
         };
         pendingProduct = null;
         compatibilityResult = null;
+        previewedComponentKey = '';
         updateSummary();
         saveDraftLocally();
         showStep('model');
@@ -632,7 +1040,7 @@ document.addEventListener('DOMContentLoaded', () => {
         entries.forEach(([key, part]) => {
             const row = document.createElement('article');
             row.className = 'builder-review-part';
-            const image = createImage(part.image, part.title || components[key]);
+            const image = createImage(part.image, part.title || components[key], 'builder-review-image');
             if (image) row.appendChild(image);
             const details = document.createElement('div');
             details.className = 'builder-review-part-details';
@@ -728,10 +1136,33 @@ document.addEventListener('DOMContentLoaded', () => {
             button.textContent = config.projectId ? 'Update Build Plan' : 'Save Build Plan';
         }
     }
-    document.querySelectorAll('.bike-type-card').forEach(card => {
-        card.addEventListener('click', () => setBikeType(card.dataset.bikeType));
+    const moveSetupBike = direction => {
+        const current = Math.max(0, bicycleTypes.indexOf(previewBikeType));
+        const next = (current + direction + bicycleTypes.length) % bicycleTypes.length;
+        showSetupBikePreview(bicycleTypes[next], direction);
+    };
+    $('setupBikePrevious').addEventListener('click', () => moveSetupBike(-1));
+    $('setupBikeNext').addEventListener('click', () => moveSetupBike(1));
+    $('confirmBikeType').addEventListener('click', () => setBikeType(previewBikeType));
+
+    document.addEventListener('builder:model-rendered', () => updateSummary());
+    $('assemblyPrevious').addEventListener('click', () => {
+        const stages = allowedAssemblyStages();
+        const index = stages.findIndex(stage => stage.id === assemblyStageId);
+        if (index > 0) setAssemblyStage(stages[index - 1].id);
+    });
+    $('assemblyNext').addEventListener('click', () => {
+        const stages = allowedAssemblyStages();
+        const index = stages.findIndex(stage => stage.id === assemblyStageId);
+        if (index >= 0 && index < stages.length - 1) setAssemblyStage(stages[index + 1].id);
     });
     $('toBikeModel').addEventListener('click', () => {
+        const budgetField = $('targetBudget');
+        if (!budgetField.checkValidity()) {
+            setText('typeMessage', 'Enter a budget from ₱0 to ₱999,999,999, with up to two decimal places.');
+            budgetField.reportValidity();
+            return;
+        }
         if (!bikeType()) {
             setText('typeMessage', 'Choose a bicycle type before continuing.');
             return;
@@ -742,8 +1173,9 @@ document.addEventListener('DOMContentLoaded', () => {
         updateSummary();
         saveDraftLocally();
         showStep('model');
+        syncAssemblyBrowser();
     });
-    document.querySelectorAll('.bike-part-marker, .component-button').forEach(element => {
+    document.querySelectorAll('.bike-part-marker').forEach(element => {
         element.addEventListener('click', () => selectComponent(element.dataset.component));
         if (element.classList.contains('bike-part-marker')) {
             element.addEventListener('keydown', event => {
@@ -793,18 +1225,26 @@ document.addEventListener('DOMContentLoaded', () => {
         showStep('review');
     });
     $('backToBikeType').addEventListener('click', () => showStep('type'));
+    $('modelSavePlan').addEventListener('click', () => {
+        renderReview();
+        saveDraftLocally();
+        showStep('review');
+    });
     $('backToModelFromReview').addEventListener('click', () => showStep('model'));
     $('savePlanButton').addEventListener('click', savePlan);
     $('cancelEditButton').addEventListener('click', () => {
         try { localStorage.removeItem(draftKey); } catch (_) {}
         window.location.href = config.dashboardUrl || '../bicycles.php';
     });
+    const restoredValue = (field, fallback) => restoredDraft && Object.prototype.hasOwnProperty.call(restoredDraft, field)
+        ? restoredDraft[field]
+        : fallback;
     const fieldDefaults = {
-        bicycleName: initial.bicycleName || '',
-        buildName: initial.projectName || '',
-        bikeBrand: initial.bikeBrand || '',
-        bikeModel: initial.bikeModel || '',
-        targetBudget: Number(initial.budget || 0) || ''
+        bicycleName: restoredValue('bicycleName', initial.bicycleName || ''),
+        buildName: restoredValue('buildName', initial.projectName || ''),
+        bikeBrand: restoredValue('bikeBrand', initial.bikeBrand || ''),
+        bikeModel: restoredValue('bikeModel', initial.bikeModel || ''),
+        targetBudget: restoredValue('budget', Number(initial.budget || 0) || '')
     };
     ['bicycleName', 'buildName', 'bikeBrand', 'bikeModel', 'targetBudget'].forEach(id => {
         $(id).value = fieldDefaults[id];
@@ -832,7 +1272,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (!$('buildName').value.trim()) {
                     $('buildName').value = `${option.dataset.name || 'My Bicycle'} Build`;
                 }
-                if (type) setBikeType(type);
+                if (type) {
+                    previewBikeType = type;
+                    showSetupBikePreview(type, 1);
+                    setBikeType(type);
+                }
             } else {
                 $('bicycleName').value = '';
                 $('bikeBrand').value = '';
@@ -841,8 +1285,15 @@ document.addEventListener('DOMContentLoaded', () => {
             saveDraftLocally();
         });
     }
-    const selectedType = initial.bikeType || '';
-    if (selectedType) setBikeType(selectedType);
+    const restoredType = restoredDraft && restoredDraft.bikeType;
+    const selectedType = config.bikeTypes && config.bikeTypes.includes(restoredType)
+        ? restoredType
+        : initial.bikeType || '';
+    if (selectedType) {
+        previewBikeType = selectedType;
+        setBikeType(selectedType);
+    }
+    showSetupBikePreview(previewBikeType, 1);
     if (config.projectId) {
         $('cancelEditButton').hidden = false;
         $('savePlanButton').textContent = 'Update Build Plan';

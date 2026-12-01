@@ -5,6 +5,7 @@ require_login();
 
 $pageTitle = 'Dashboard';
 $pdo = require __DIR__ . '/config/database.php';
+ensure_build_part_payment_schema($pdo);
 $userId = current_user_id();
 
 $stmt = $pdo->prepare("SELECT COUNT(*) AS plans,COALESCE(SUM(budget_amount),0) AS budget FROM projects WHERE user_id=?");
@@ -19,9 +20,9 @@ $stmt = $pdo->prepare("SELECT COALESCE(SUM(amount),0) FROM savings_records WHERE
 $stmt->execute(array($userId));
 $totalSavings = (float)$stmt->fetchColumn();
 
-$stmt = $pdo->prepare("SELECT COALESCE(SUM(amount),0) FROM actual_expenses WHERE user_id=?");
+$stmt = $pdo->prepare("SELECT COALESCE(SUM(pbp.price),0) FROM project_build_parts pbp INNER JOIN projects p ON p.project_id=pbp.project_id WHERE p.user_id=? AND pbp.is_paid=1");
 $stmt->execute(array($userId));
-$totalActualExpenses = (float)$stmt->fetchColumn();
+$totalPaidParts = (float)$stmt->fetchColumn();
 
 $stmt = $pdo->prepare("SELECT COUNT(*) FROM bicycles WHERE user_id=?");
 $stmt->execute(array($userId));
@@ -39,7 +40,7 @@ $stmt = $pdo->prepare(
         COALESCE(parts.selected_parts,0) AS selected_parts,
         COALESCE(parts.parts_total,0) AS parts_total,
         COALESCE(savings.savings_total,0) AS savings_total,
-        COALESCE(expenses.expenses_total,0) AS expenses_total
+        COALESCE(paid.paid_total,0) AS paid_total
      FROM projects p
      LEFT JOIN (
         SELECT project_id,MAX(NULLIF(build_name,'')) AS build_name,MAX(bicycle_type) AS bicycle_type,MAX(bicycle_brand) AS bicycle_brand,MAX(bicycle_model) AS bicycle_model
@@ -54,13 +55,13 @@ $stmt = $pdo->prepare(
         FROM savings_records WHERE user_id=? GROUP BY project_id
      ) savings ON savings.project_id=p.project_id
      LEFT JOIN (
-        SELECT project_id,COALESCE(SUM(amount),0) AS expenses_total
-        FROM actual_expenses WHERE user_id=? AND project_id IS NOT NULL GROUP BY project_id
-     ) expenses ON expenses.project_id=p.project_id
+        SELECT project_id,COALESCE(SUM(CASE WHEN is_paid=1 THEN price ELSE 0 END),0) AS paid_total
+        FROM project_build_parts GROUP BY project_id
+     ) paid ON paid.project_id=p.project_id
      WHERE p.user_id=?
      ORDER BY p.created_at DESC,p.project_id DESC"
 );
-$stmt->execute(array($userId,$userId,$userId));
+$stmt->execute(array($userId,$userId));
 $plans = $stmt->fetchAll();
 
 $plansByBicycle = array();
@@ -86,41 +87,41 @@ require __DIR__ . '/includes/header.php';
 ?>
 
 <style>
-.site-footer{display:none!important}
-.dashboard-page{width:100%;height:calc(100vh - 75px);height:calc(100svh - 75px);min-height:0;margin:0;padding:8px clamp(14px,2.5vw,34px) 12px;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden}
-.dashboard-header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;flex-shrink:0}
+.dashboard-page{width:100%;min-height:calc(100vh - 75px);min-height:calc(100svh - 75px);margin:0;padding:0;box-sizing:border-box;display:flex;flex-direction:column;overflow:visible}
+.dashboard-header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px;flex-shrink:0}
 .dashboard-header h1{font-size:clamp(22px,2.2vw,29px);margin:0 0 4px}
-.dashboard-header p{font-size:12px;margin:0;color:#a9cbd6}
-.dashboard-plan-mode{display:block;margin-top:4px;color:#53d9e8;font-size:10px}
+.dashboard-header p{font-size:13px;margin:0;color:#a9cbd6}
+.dashboard-plan-mode{display:block;margin-top:4px;color:#53d9e8;font-size:11px}
+.dashboard-header-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 .dashboard-new-build{white-space:nowrap}
-.app-main .dashboard-page .dashboard-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 8px;flex-shrink:0}
-.dashboard-stats .stat-card{min-width:0;padding:11px 10px;border-radius:11px;box-sizing:border-box}
-.dashboard-stats .stat-card span{display:block;font-size:11px;color:#a9cbd6}
-.dashboard-stats .stat-card h2{font-size:clamp(17px,1.8vw,23px);color:#53d9e8;margin:4px 0;overflow-wrap:anywhere}
-.dashboard-stats .stat-card p{font-size:9px;margin:0;color:#91b8c5}
+.app-main .dashboard-page .dashboard-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 16px;flex-shrink:0}
+.dashboard-stats .stat-card{min-width:0;padding:14px;border-radius:11px;box-sizing:border-box}
+.dashboard-stats .stat-card span{display:block;font-size:12px;color:#a9cbd6}
+.dashboard-stats .stat-card h2{font-size:clamp(19px,1.8vw,25px);color:#53d9e8;margin:5px 0;overflow-wrap:anywhere}
+.dashboard-stats .stat-card p{font-size:11px;margin:0;color:#91b8c5}
 .dashboard-dynamic-stat{background:rgba(22,68,93,.67);border:1px solid rgba(120,205,220,.24);border-top:3px solid #08b9d0;border-radius:11px;box-shadow:0 8px 20px rgba(0,15,30,.2);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);transition:border-color .2s,background .2s}
 .dashboard-dynamic-stat.individual-stat{border-top-color:#45d4a3;background:rgba(20,78,76,.55)}
-.dashboard-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:9px;flex-shrink:0}
-.dashboard-overview .overview-card{min-width:0;padding:10px;border-radius:11px;box-sizing:border-box}
-.dashboard-overview .overview-card h3{font-size:11px;margin:0 0 4px;line-height:1.35}
-.dashboard-overview .overview-number{font-size:17px;margin:6px 0;overflow-wrap:anywhere;line-height:1.3}
-.dashboard-overview .overview-card p{font-size:9px;margin:4px 0;line-height:1.4}
-.dashboard-overview .overview-card a{font-size:10px}
+.dashboard-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px;flex-shrink:0}
+.dashboard-overview .overview-card{min-width:0;padding:15px;border-radius:11px;box-sizing:border-box}
+.dashboard-overview .overview-card h3{font-size:14px;margin:0 0 5px;line-height:1.4}
+.dashboard-overview .overview-number{font-size:19px;margin:7px 0;overflow-wrap:anywhere;line-height:1.3}
+.dashboard-overview .overview-card p{font-size:11px;margin:5px 0;line-height:1.5}
+.dashboard-overview .overview-card a{font-size:11px}
 .dashboard-expense-summary{margin-top:7px;padding-top:7px;border-top:1px solid rgba(120,205,220,.18)}
 .dashboard-expense-summary-top{display:flex;justify-content:space-between;align-items:center;gap:7px}
 .dashboard-expense-summary-details{min-width:0}
-.dashboard-expense-summary-label{display:block;color:#a9cbd6;font-size:9px;line-height:1.4}
-.dashboard-expense-summary-amount{display:block;color:#53d9e8;font-size:13px;font-weight:800;margin-top:2px;overflow-wrap:anywhere}
-.dashboard-expense-summary-top a{flex-shrink:0;color:#53d9e8;font-size:9px;font-weight:700;text-decoration:none;white-space:nowrap}
+.dashboard-expense-summary-label{display:block;color:#a9cbd6;font-size:11px;line-height:1.4}
+.dashboard-expense-summary-amount{display:block;color:#53d9e8;font-size:14px;font-weight:800;margin-top:2px;overflow-wrap:anywhere}
+.dashboard-expense-summary-top a{flex-shrink:0;color:#53d9e8;font-size:10px;font-weight:700;text-decoration:none;white-space:nowrap}
 .dashboard-expense-summary-top a:hover{color:#a5e5e9}
-.dashboard-expense-summary small{display:block;margin-top:4px;color:#91b8c5;font-size:9px;line-height:1.4}
-.dashboard-projects{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden}
+.dashboard-expense-summary small{display:block;margin-top:4px;color:#91b8c5;font-size:10px;line-height:1.4}
+.app-main .dashboard-page .dashboard-projects{display:flex;flex-direction:column;flex:0 0 auto;min-height:0;margin-top:0;overflow:visible}
 .dashboard-projects>.section-heading{margin-bottom:10px;flex-shrink:0}
 .dashboard-projects>.section-heading h2{font-size:18px;margin:0;color:#d9f2f5}
 .dashboard-projects>.section-heading p{font-size:11px;margin:3px 0;color:#a9cbd6}
 .dashboard-projects>.section-heading>a{font-size:11px;color:#53d9e8}
-.dashboard-garage-list{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:2px 7px 10px 0}
-.dashboard-garage-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,270px);align-items:center;gap:18px;background:rgba(22,68,93,.7);border:1px solid rgba(120,205,220,.25);border-radius:12px;padding:13px;margin-bottom:9px;box-shadow:0 7px 20px rgba(0,15,30,.2);backdrop-filter:blur(15px);-webkit-backdrop-filter:blur(15px);transition:background .2s,border-color .2s}
+.dashboard-garage-list{flex:0 0 auto;min-height:0;max-height:none;overflow:visible;padding:0}
+.dashboard-garage-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,270px);align-items:center;gap:18px;background:rgba(22,68,93,.7);border:1px solid rgba(120,205,220,.25);border-radius:12px;padding:14px;margin-bottom:11px;box-shadow:0 7px 20px rgba(0,15,30,.2);backdrop-filter:blur(15px);-webkit-backdrop-filter:blur(15px);transition:background .2s,border-color .2s}
 .dashboard-garage-card:hover{background:rgba(29,83,106,.76);border-color:rgba(8,197,216,.4)}
 .dashboard-garage-bike{display:flex;align-items:center;gap:13px;min-width:0}
 .dashboard-garage-bike .project-bike-icon{width:55px;height:55px;min-width:55px;display:flex;align-items:center;justify-content:center;font-size:31px;flex-shrink:0;background:rgba(8,185,208,.17);border:1px solid rgba(8,197,216,.25);border-radius:12px}
@@ -132,12 +133,12 @@ require __DIR__ . '/includes/header.php';
 .dashboard-garage-plan:focus-visible{outline:2px solid #08b9d0;outline-offset:2px}
 .dashboard-garage-plan.selected{background:rgba(8,185,208,.13);border-color:#08b9d0;box-shadow:0 0 0 1px rgba(8,185,208,.16)}
 .dashboard-garage-plan-cost{min-width:0;text-align:right;flex:1}
-.dashboard-garage-plan-cost span{display:block;color:#91b8c5;font-size:9px}
+.dashboard-garage-plan-cost span{display:block;color:#91b8c5;font-size:10px}
 .dashboard-garage-plan-cost strong{display:block;color:#53d9e8;font-size:16px;margin:2px 0;overflow-wrap:anywhere}
 .dashboard-garage-plan-actions{position:relative;z-index:2;display:flex;justify-content:flex-end;align-items:center;flex-shrink:0}
 .dashboard-garage-plan-actions a{display:inline-block;color:#53d9e8;font-size:10px;font-weight:700;text-decoration:none;white-space:nowrap}
 .dashboard-garage-plan-actions a:hover{color:#a5e5e9}
-.dashboard-garage-empty{padding:10px;background:rgba(10,43,64,.5);border:1px dashed rgba(120,205,220,.3);border-radius:8px;color:#a9cbd6;font-size:10px}
+.dashboard-garage-empty{padding:11px;background:rgba(10,43,64,.5);border:1px dashed rgba(120,205,220,.3);border-radius:8px;color:#a9cbd6;font-size:11px}
 .dashboard-unassigned{margin-top:12px}
 .dashboard-unassigned>.section-heading{margin-bottom:8px}
 .dashboard-unassigned>.section-heading h3{color:#d9f2f5;font-size:14px}
@@ -146,7 +147,6 @@ require __DIR__ . '/includes/header.php';
 .dashboard-page .empty-state h3{font-size:16px}
 .dashboard-page .empty-state p{font-size:11px}
 @media(max-width:1000px){
-.dashboard-page{height:calc(100vh - 70px);height:calc(100svh - 70px)}
 .app-main .dashboard-page .dashboard-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:800px){
@@ -157,25 +157,26 @@ require __DIR__ . '/includes/header.php';
 .dashboard-garage-plan-cost strong{font-size:14px}
 }
 @media(max-width:700px){
-.dashboard-page{height:auto;min-height:calc(100vh - 65px);min-height:calc(100svh - 65px);padding:10px 12px 15px;overflow:visible}
-.dashboard-header{align-items:flex-start}
+.dashboard-page{min-height:calc(100vh - 65px);min-height:calc(100svh - 65px);padding:0;overflow:visible}
+.dashboard-header{flex-direction:column;align-items:flex-start}
 .dashboard-header h1{font-size:23px}
-.dashboard-header p{font-size:11px}
-.dashboard-header .dashboard-new-build{font-size:10px;padding:9px}
+.dashboard-header p{font-size:12px}
+.dashboard-header .dashboard-new-build{font-size:12px;padding:9px 13px}
+.dashboard-header-actions{width:100%;justify-content:flex-start}
 .app-main .dashboard-page .dashboard-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
-.dashboard-stats .stat-card{padding:9px}
-.dashboard-stats .stat-card span{font-size:10px;margin-bottom:4px}
-.dashboard-stats .stat-card h2{font-size:16px;margin:3px 0}
-.dashboard-stats .stat-card p{font-size:8px}
+.dashboard-stats .stat-card{padding:11px}
+.dashboard-stats .stat-card span{font-size:11px;margin-bottom:5px}
+.dashboard-stats .stat-card h2{font-size:17px;margin:4px 0}
+.dashboard-stats .stat-card p{font-size:10px}
 .dashboard-overview{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-bottom:9px}
-.dashboard-overview .overview-card{padding:9px}
-.dashboard-overview .overview-card h3{font-size:10px}
-.dashboard-overview .overview-number{font-size:15px;margin:5px 0}
-.dashboard-overview .overview-card p{font-size:8px}
-.dashboard-overview .overview-card a{font-size:9px}
+.dashboard-overview .overview-card{padding:11px}
+.dashboard-overview .overview-card h3{font-size:12px}
+.dashboard-overview .overview-number{font-size:16px;margin:5px 0}
+.dashboard-overview .overview-card p{font-size:10px}
+.dashboard-overview .overview-card a{font-size:10px}
 .dashboard-overview .overview-card:last-child{grid-column:1/-1}
-.dashboard-projects{flex:initial;min-height:320px;overflow:visible}
-.dashboard-garage-list{flex:initial;max-height:55vh;max-height:55svh;min-height:180px;overflow-y:auto}
+.dashboard-projects{flex:0 0 auto;min-height:0;overflow:visible}
+.dashboard-garage-list{flex:0 0 auto;max-height:none;min-height:0;overflow:visible}
 .dashboard-garage-card{grid-template-columns:1fr;gap:9px;padding:10px}
 .dashboard-garage-plans{padding-top:8px;border-top:1px solid rgba(120,205,220,.17)}
 .dashboard-garage-plan{flex-direction:row;align-items:center;padding:8px 10px}
@@ -184,12 +185,13 @@ require __DIR__ . '/includes/header.php';
 }
 @media(max-width:480px){
 .dashboard-header{flex-direction:column}
-.dashboard-header .dashboard-new-build{width:100%;text-align:center;box-sizing:border-box}
+.dashboard-header-actions{width:100%;flex-direction:column;align-items:stretch}
+.dashboard-header-actions .dashboard-new-build{width:100%;text-align:center;box-sizing:border-box}
 .app-main .dashboard-page .dashboard-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
-.dashboard-stats .stat-card{padding:9px}
-.dashboard-stats .stat-card h2{font-size:15px}
-.dashboard-overview .overview-card{padding:9px}
-.dashboard-overview .overview-number{font-size:15px}
+.dashboard-stats .stat-card{padding:10px}
+.dashboard-stats .stat-card h2{font-size:16px}
+.dashboard-overview .overview-card{padding:10px}
+.dashboard-overview .overview-number{font-size:16px}
 .dashboard-projects>.section-heading h2{font-size:16px}
 .dashboard-projects>.section-heading>a{font-size:10px}
 .dashboard-garage-card{padding:9px}
@@ -212,7 +214,9 @@ require __DIR__ . '/includes/header.php';
             <p>Here's an overview of your bicycles, build plans, and budget.</p>
             <small class="dashboard-plan-mode" id="dashboardPlanMode">Showing combined totals for all build plans</small>
         </div>
-        <a class="dashboard-new-build" href="<?= h(url('builder/index.php')) ?>">＋ Build New Bike</a>
+        <div class="dashboard-header-actions">
+            <a class="dashboard-new-build" href="<?= h(url('builder/index.php')) ?>">＋ Build New Bike</a>
+        </div>
     </div>
 
     <section class="dashboard-stats">
@@ -261,12 +265,12 @@ require __DIR__ . '/includes/header.php';
             <div class="dashboard-expense-summary">
                 <div class="dashboard-expense-summary-top">
                     <div class="dashboard-expense-summary-details">
-                        <span class="dashboard-expense-summary-label" id="dashboardActualExpenseLabel">Total Actual Expenses</span>
-                        <strong class="dashboard-expense-summary-amount" id="dashboardActualExpenseValue"><?= money($totalActualExpenses) ?></strong>
+                        <span class="dashboard-expense-summary-label" id="dashboardPaidPartsLabel">Paid for planned parts</span>
+                        <strong class="dashboard-expense-summary-amount" id="dashboardPaidPartsValue"><?= money($totalPaidParts) ?></strong>
                     </div>
-                    <a href="<?= h(url('expenses.php')) ?>">View Expenses →</a>
+                    <a href="<?= h(url('expenses.php')) ?>">Manage purchases →</a>
                 </div>
-                <small id="dashboardExpenseBalance">Budget after actual expenses: <?= money($totalBudget - $totalActualExpenses) ?></small>
+                <small id="dashboardPaidPartsNote">Paid toward planned bike parts</small>
             </div>
 
             <a href="<?= h(url('bicycles.php')) ?>">View Garage →</a>
@@ -318,7 +322,7 @@ require __DIR__ . '/includes/header.php';
                                         data-plan-parts="<?= (int)$plan['selected_parts'] ?>"
                                         data-plan-cost="<?= h(number_format((float)$plan['parts_total'],2,'.','')) ?>"
                                         data-plan-savings="<?= h(number_format((float)$plan['savings_total'],2,'.','')) ?>"
-                                        data-plan-expenses="<?= h(number_format((float)$plan['expenses_total'],2,'.','')) ?>">
+                                        data-plan-paid="<?= h(number_format((float)$plan['paid_total'],2,'.','')) ?>">
                                         <div class="dashboard-garage-plan-cost">
                                             <span>Estimated Selected Parts Cost</span>
                                             <strong><?= money($plan['parts_total']) ?></strong>
@@ -352,7 +356,7 @@ require __DIR__ . '/includes/header.php';
                                 data-plan-parts="<?= (int)$plan['selected_parts'] ?>"
                                 data-plan-cost="<?= h(number_format((float)$plan['parts_total'],2,'.','')) ?>"
                                 data-plan-savings="<?= h(number_format((float)$plan['savings_total'],2,'.','')) ?>"
-                                data-plan-expenses="<?= h(number_format((float)$plan['expenses_total'],2,'.','')) ?>">
+                                data-plan-paid="<?= h(number_format((float)$plan['paid_total'],2,'.','')) ?>">
                                 <div class="dashboard-garage-plan-cost">
                                     <span><?= h($plan['build_name']) ?> · Estimated Selected Parts Cost</span>
                                     <strong><?= money($plan['parts_total']) ?></strong>
@@ -382,9 +386,9 @@ require __DIR__ . '/includes/header.php';
     var remainingValue=document.getElementById('dashboardRemainingValue');
     var savingsGoalValue=document.getElementById('dashboardSavingsGoalValue');
 
-    var actualExpenseValue=document.getElementById('dashboardActualExpenseValue');
-    var actualExpenseLabel=document.getElementById('dashboardActualExpenseLabel');
-    var expenseBalance=document.getElementById('dashboardExpenseBalance');
+    var paidPartsValue=document.getElementById('dashboardPaidPartsValue');
+    var paidPartsLabel=document.getElementById('dashboardPaidPartsLabel');
+    var paidPartsNote=document.getElementById('dashboardPaidPartsNote');
 
     var budgetNote=document.getElementById('dashboardBudgetNote');
     var bicyclesNote=document.getElementById('dashboardBicyclesNote');
@@ -408,7 +412,7 @@ require __DIR__ . '/includes/header.php';
         parts:<?= json_encode($totalSelectedParts) ?>,
         cost:<?= json_encode($plannedCost) ?>,
         savings:<?= json_encode($totalSavings) ?>,
-        actualExpenses:<?= json_encode($totalActualExpenses) ?>
+        paidParts:<?= json_encode($totalPaidParts) ?>
     };
 
     function money(amount){
@@ -436,10 +440,10 @@ require __DIR__ . '/includes/header.php';
         savingsGoalNote.textContent=notes.savingsGoal;
     }
 
-    function updateExpenseSummary(expenses,budget,isIndividual){
-        actualExpenseValue.textContent=money(expenses);
-        actualExpenseLabel.textContent=isIndividual?'Actual Expenses for This Plan':'Total Actual Expenses';
-        expenseBalance.textContent=(isIndividual?'This plan budget after actual expenses: ':'All build budgets after actual expenses: ')+money(budget-expenses);
+    function updatePaidPartsSummary(paid,planned,isIndividual){
+        paidPartsValue.textContent=money(paid);
+        paidPartsLabel.textContent=isIndividual?'Paid for this build':'Paid for planned parts';
+        paidPartsNote.textContent=(isIndividual?'Unpaid planned parts: ':'Planned parts still unpaid: ')+money(Math.max(0,planned-paid));
     }
 
     function showAllPlans(){
@@ -479,7 +483,7 @@ require __DIR__ . '/includes/header.php';
             savingsGoal:'Combined budget less recorded savings'
         });
 
-        updateExpenseSummary(allPlans.actualExpenses,allPlans.budget,false);
+        updatePaidPartsSummary(allPlans.paidParts,allPlans.cost,false);
     }
 
     function selectPlan(plan){
@@ -489,7 +493,7 @@ require __DIR__ . '/includes/header.php';
         var parts=parseInt(plan.getAttribute('data-plan-parts'),10)||0;
         var cost=parseFloat(plan.getAttribute('data-plan-cost'))||0;
         var savings=parseFloat(plan.getAttribute('data-plan-savings'))||0;
-        var expenses=parseFloat(plan.getAttribute('data-plan-expenses'))||0;
+        var paid=parseFloat(plan.getAttribute('data-plan-paid'))||0;
         var remaining=budget-cost;
         var savingsGoal=Math.max(0,budget-savings);
 
@@ -530,7 +534,7 @@ require __DIR__ . '/includes/header.php';
             savingsGoal:budget>0?'This plan budget less its own savings':'No savings goal assigned'
         });
 
-        updateExpenseSummary(expenses,budget,true);
+        updatePaidPartsSummary(paid,cost,true);
     }
 
     function togglePlan(plan){

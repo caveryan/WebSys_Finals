@@ -115,8 +115,7 @@ require __DIR__ . '/includes/header.php';
 ?>
 
 <style>
-.site-footer{display:none!important}
-.garage-page{width:100%;height:calc(100vh - 75px);height:calc(100svh - 75px);min-height:0;margin:0;padding:8px clamp(14px,2.5vw,34px) 12px;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden}
+.garage-page{width:100%;min-height:calc(100vh - 75px);min-height:calc(100svh - 75px);margin:0;padding:0;box-sizing:border-box;display:flex;flex-direction:column;overflow:visible}
 .garage-header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;flex-shrink:0}
 .garage-header h1{font-size:clamp(22px,2.2vw,29px);margin:0 0 4px}
 .garage-header>div>p:last-child{font-size:12px;margin:0;color:#a9cbd6}
@@ -134,7 +133,8 @@ require __DIR__ . '/includes/header.php';
 .garage-selected-plan strong{display:block;color:#e0f5f8;font-size:12px}
 .garage-selected-plan span{display:block;margin-top:3px;color:#91b8c5;font-size:10px}
 .garage-selection-hint{color:#53d9e8!important;font-size:10px!important;text-align:right}
-.garage-content-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:2px 8px 12px 0}
+.garage-content-scroll{flex:0 0 auto;min-height:0;overflow:visible;padding:0}
+.garage-content-scroll .dashboard-projects{margin-top:0}
 .garage-content-scroll .section-heading{margin-bottom:10px}
 .garage-content-scroll .section-heading h2{font-size:18px;margin:0;color:#d9f2f5}
 .garage-content-scroll .section-heading p{font-size:11px;margin:3px 0;color:#a9cbd6}
@@ -167,11 +167,10 @@ require __DIR__ . '/includes/header.php';
 .garage-page .empty-state p{font-size:11px}
 .garage-page>.alert{flex-shrink:0;margin:0 0 10px}
 @media(max-width:1000px){
-.garage-page{height:calc(100vh - 70px);height:calc(100svh - 70px)}
 .garage-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:700px){
-.garage-page{height:calc(100vh - 65px);height:calc(100svh - 65px);padding:10px 12px 12px}
+.garage-page{min-height:calc(100vh - 65px);min-height:calc(100svh - 65px);padding:0}
 .garage-header{align-items:flex-start}
 .garage-header h1{font-size:23px}
 .garage-header>div>p:last-child{font-size:11px}
@@ -365,26 +364,6 @@ require __DIR__ . '/includes/header.php';
     </div>
 </div>
 
-<div class="user-guide-backdrop" id="userGuideBackdrop" hidden></div>
-<div class="user-guide-panel" id="userGuidePanel" role="dialog" aria-modal="true" aria-labelledby="userGuideTitle" aria-describedby="userGuideText" hidden>
-    <div class="user-guide-panel-top">
-        <span class="user-guide-label" id="userGuideCount"></span>
-        <button type="button" class="user-guide-close" id="userGuideClose" aria-label="Close guide">×</button>
-    </div>
-    <h3 id="userGuideTitle"></h3>
-    <p id="userGuideText"></p>
-    <div class="user-guide-progress">
-        <div class="user-guide-progress-fill" id="userGuideProgress"></div>
-    </div>
-    <div class="user-guide-panel-actions">
-        <span class="user-guide-counter" id="userGuideCounter"></span>
-        <div class="user-guide-buttons">
-            <button type="button" class="user-guide-button" id="userGuidePrevious">Previous</button>
-            <button type="button" class="user-guide-button primary" id="userGuideNext">Next</button>
-        </div>
-    </div>
-</div>
-
 <script>
 (function() {
     var plans = document.querySelectorAll('[data-plan-select]');
@@ -515,6 +494,5 @@ require __DIR__ . '/includes/header.php';
     showAllPlans();
 })();
 </script>
-<script src="<?= h(url('assets/js/user-guide.js')) ?>?v=2"></script>
 
 <?php require __DIR__ . '/includes/footer.php'; ?>

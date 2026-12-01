@@ -1,6 +1,7 @@
 
 <?php
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/helpers.php';
 require_admin();
 
 $pdo = require __DIR__ . '/../config/database.php';
@@ -91,23 +92,66 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$search = trim(isset($_GET['search']) ? $_GET['search'] : '');
+$search = isset($_GET['search']) && is_string($_GET['search']) ? trim($_GET['search']) : '';
+$roleFilter = isset($_GET['role']) && is_string($_GET['role']) && in_array($_GET['role'], array('admin', 'user'), true) ? $_GET['role'] : '';
+$statusFilter = isset($_GET['status']) && is_string($_GET['status']) && in_array($_GET['status'], array('active', 'disabled'), true) ? $_GET['status'] : '';
+
+$conditions = array();
+$params = array();
+
+if ($search !== '') {
+    $conditions[] = '(full_name LIKE ? OR email LIKE ? OR first_name LIKE ? OR last_name LIKE ?)';
+    $term = '%' . $search . '%';
+    $params = array_merge($params, array($term, $term, $term, $term));
+}
+if ($roleFilter !== '') {
+    $conditions[] = 'role = ?';
+    $params[] = $roleFilter;
+}
+if ($statusFilter !== '') {
+    $conditions[] = 'is_active = ?';
+    $params[] = $statusFilter === 'active' ? 1 : 0;
+}
+
+$whereSql = !empty($conditions) ? ' WHERE ' . implode(' AND ', $conditions) : '';
+$countStmt = $pdo->prepare('SELECT COUNT(*) FROM users' . $whereSql);
+$countStmt->execute($params);
+$filteredUsers = (int)$countStmt->fetchColumn();
+
+$sortColumns = array(
+    'name' => 'full_name',
+    'email' => 'email',
+    'role' => 'role',
+    'status' => 'is_active',
+    'joined' => 'created_at'
+);
+$requestedSort = isset($_GET['sort']) && is_string($_GET['sort']) ? $_GET['sort'] : '';
+$sortKey = isset($sortColumns[$requestedSort]) ? $requestedSort : 'joined';
+$direction = isset($_GET['direction']) && is_string($_GET['direction']) && strtolower($_GET['direction']) === 'asc' ? 'ASC' : 'DESC';
+$pageSize = 25;
+$pageCount = max(1, (int)ceil($filteredUsers / $pageSize));
+$page = isset($_GET['page']) && !is_array($_GET['page']) ? max(1, min($pageCount, (int)$_GET['page'])) : 1;
+$offset = ($page - 1) * $pageSize;
+$tableFilters = array();
+if ($search !== '') {
+    $tableFilters['search'] = $search;
+}
+if ($roleFilter !== '') {
+    $tableFilters['role'] = $roleFilter;
+}
+if ($statusFilter !== '') {
+    $tableFilters['status'] = $statusFilter;
+}
+$tableFilters['sort'] = $sortKey;
+$tableFilters['direction'] = strtolower($direction);
 
 $sql = "
     SELECT user_id, first_name, last_name, full_name, email,
            role, is_active, created_at
     FROM users
 ";
-
-$params = array();
-
-if ($search !== '') {
-    $sql .= " WHERE full_name LIKE ? OR email LIKE ? OR first_name LIKE ? OR last_name LIKE ?";
-    $term = '%' . $search . '%';
-    $params = array($term, $term, $term, $term);
-}
-
-$sql .= " ORDER BY created_at DESC";
+$sql .= $whereSql . ' ORDER BY ' . $sortColumns[$sortKey] . ' ' . $direction . ', user_id DESC';
+$sql .= ' LIMIT ' . (int)$pageSize . ' OFFSET ' . (int)$offset;
 
 $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
@@ -170,11 +214,21 @@ require __DIR__ . '/../includes/header.php';
         <h2>Registered Accounts</h2>
     </div>
 
-    <form method="get" class="search-form">
+    <form method="get" class="search-form admin-table-filters">
         <input type="search" name="search" value="<?= h($search) ?>" placeholder="Search name or email">
+        <select name="role" aria-label="Filter by account type">
+            <option value="">All account types</option>
+            <option value="admin" <?= $roleFilter === 'admin' ? 'selected' : '' ?>>Administrators</option>
+            <option value="user" <?= $roleFilter === 'user' ? 'selected' : '' ?>>Regular users</option>
+        </select>
+        <select name="status" aria-label="Filter by account status">
+            <option value="">All statuses</option>
+            <option value="active" <?= $statusFilter === 'active' ? 'selected' : '' ?>>Active</option>
+            <option value="disabled" <?= $statusFilter === 'disabled' ? 'selected' : '' ?>>Disabled</option>
+        </select>
         <button type="submit" class="btn btn-primary">Search</button>
 
-        <?php if ($search !== ''): ?>
+        <?php if ($search !== '' || $roleFilter !== '' || $statusFilter !== ''): ?>
             <a href="<?= h(url('admin/users.php')) ?>" class="btn btn-secondary">Clear</a>
         <?php endif; ?>
     </form>
@@ -183,11 +237,11 @@ require __DIR__ . '/../includes/header.php';
         <table class="data-table">
             <thead>
                 <tr>
-                    <th>Account</th>
-                    <th>Email</th>
-                    <th>Role</th>
-                    <th>Account Status</th>
-                    <th>Joined</th>
+                    <th><?= admin_sort_link('admin/users.php', 'Account', 'name', $sortKey, $direction, $tableFilters) ?></th>
+                    <th><?= admin_sort_link('admin/users.php', 'Email', 'email', $sortKey, $direction, $tableFilters) ?></th>
+                    <th><?= admin_sort_link('admin/users.php', 'Role', 'role', $sortKey, $direction, $tableFilters) ?></th>
+                    <th><?= admin_sort_link('admin/users.php', 'Account Status', 'status', $sortKey, $direction, $tableFilters) ?></th>
+                    <th><?= admin_sort_link('admin/users.php', 'Joined', 'joined', $sortKey, $direction, $tableFilters) ?></th>
                     <th>Actions</th>
                 </tr>
             </thead>
@@ -211,16 +265,16 @@ require __DIR__ . '/../includes/header.php';
                             <td><?= h($user['email']) ?></td>
 
                             <td>
-                                <span class="status-badge">
+                                <span class="status-badge <?= $user['role'] === 'admin' ? 'is-admin' : 'is-user' ?>">
                                     <?= h(ucfirst($user['role'])) ?>
                                 </span>
                             </td>
 
                             <td>
                                 <?php if ($isActive): ?>
-                                    <span class="status-badge">Active</span>
+                                    <span class="status-badge is-active">Active</span>
                                 <?php else: ?>
-                                    <span class="status-badge">Disabled</span>
+                                    <span class="status-badge is-disabled">Disabled</span>
                                 <?php endif; ?>
                             </td>
 
@@ -232,7 +286,7 @@ require __DIR__ . '/../includes/header.php';
                                 <?php if ($isCurrentUser): ?>
                                     <span>Current Account</span>
                                 <?php else: ?>
-                                    <div class="user-actions" style="display:flex;gap:6px;flex-wrap:wrap;">
+                                    <div class="user-actions">
 
                                         <?php if ($isActive): ?>
                                             <form method="post" onsubmit="return confirm('Are you sure you want to disable this account? The user will no longer be able to access the system.');">
@@ -274,6 +328,7 @@ require __DIR__ . '/../includes/header.php';
                 <?php endif; ?>
             </tbody>
         </table>
+        <?= admin_pagination_markup('admin/users.php', $page, $pageSize, $filteredUsers, $tableFilters) ?>
     </div>
 </section>
 

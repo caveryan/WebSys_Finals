@@ -206,12 +206,14 @@ document.addEventListener('DOMContentLoaded',function(){
             link.target='_blank';
             link.rel='noopener noreferrer';
             link.textContent='View listing';
+            link.setAttribute('data-guide','marketplace-view-listing');
             content.appendChild(link);
         }
 
         const projectControl=createProjectSelect();
         const actions=document.createElement('div');
         actions.className='marketplace-product-actions';
+        actions.setAttribute('data-guide','marketplace-select-part');
 
         const wishlistButton=document.createElement('button');
         wishlistButton.type='button';

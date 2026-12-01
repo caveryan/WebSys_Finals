@@ -676,8 +676,8 @@
 
 .admin-screen .admin-report-grid{
     display:grid!important;
-    grid-template-columns:repeat(2,minmax(0,1fr))!important;
-    gap:15px;
+    grid-template-columns:repeat(auto-fit,minmax(220px,1fr))!important;
+    gap:13px;
     width:100%;
     min-width:0;
     margin:0 0 21px;
@@ -742,9 +742,9 @@
 .admin-screen .admin-report-icon{
     display:grid;
     place-items:center;
-    width:38px;
-    height:38px;
-    flex:0 0 38px;
+    width:34px;
+    height:34px;
+    flex:0 0 34px;
     border:1px solid rgba(8,185,208,.3);
     border-radius:10px;
     background:rgba(8,185,208,.14);
@@ -1365,45 +1365,6 @@
 }
 
 /* =====================================================
-   SCROLLBARS
-===================================================== */
-
-.admin-screen .table-responsive::-webkit-scrollbar,
-.admin-screen .user-manage-panel::-webkit-scrollbar,
-.admin-screen .sidebar::-webkit-scrollbar,
-.admin-screen .admin-mega-menu::-webkit-scrollbar{
-    width:14px;
-    height:14px;
-}
-
-.admin-screen .table-responsive::-webkit-scrollbar-track,
-.admin-screen .user-manage-panel::-webkit-scrollbar-track,
-.admin-screen .sidebar::-webkit-scrollbar-track,
-.admin-screen .admin-mega-menu::-webkit-scrollbar-track{
-    border:1px solid rgba(120,205,220,.16);
-    border-radius:999px;
-    background:rgba(7,31,49,.78);
-}
-
-.admin-screen .table-responsive::-webkit-scrollbar-thumb,
-.admin-screen .user-manage-panel::-webkit-scrollbar-thumb,
-.admin-screen .sidebar::-webkit-scrollbar-thumb,
-.admin-screen .admin-mega-menu::-webkit-scrollbar-thumb{
-    min-height:44px;
-    border:3px solid rgba(7,31,49,.78);
-    border-radius:999px;
-    background:linear-gradient(180deg,rgba(83,217,232,.95),rgba(8,185,208,.82));
-}
-
-.admin-screen .table-responsive::-webkit-scrollbar-thumb:hover,
-.admin-screen .user-manage-panel::-webkit-scrollbar-thumb:hover,
-.admin-screen .sidebar::-webkit-scrollbar-thumb:hover,
-.admin-screen .admin-mega-menu::-webkit-scrollbar-thumb:hover{
-    background:linear-gradient(180deg,#9af2f7,#08b9d0);
-    box-shadow:0 0 8px rgba(83,217,232,.35);
-}
-
-/* =====================================================
    MOBILE NAVIGATION CONTROLS
 ===================================================== */
 
@@ -1417,25 +1378,7 @@
    LARGE DESKTOP
 ===================================================== */
 
-@media(min-width:1440px){
-    .admin-screen{
-        --admin-sidebar-width:275px;
-    }
-
-    .admin-screen .admin-app-shell .sidebar{
-        padding:25px 18px 17px;
-    }
-
-    .admin-screen .admin-app-shell .app-main>.container{
-        padding:30px 38px!important;
-    }
-
-    .admin-screen .admin-report-grid{
-        gap:17px;
-    }
-
-    .admin-screen .admin-report-card{
-        min-height:140px;
+    min-height:140px;
         padding:15px;
     }
 
@@ -1496,6 +1439,12 @@
     }
 }
 
+@media(min-width:801px) and (max-width:1250px){
+    .admin-screen .admin-report-grid{
+        grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    }
+}
+
 /* =====================================================
    TABLET
 ===================================================== */
@@ -1531,10 +1480,15 @@
         -webkit-backdrop-filter:none!important;
     }
 
+    body.admin-screen #appSidebar.sidebar.mobile-menu-open{
+        z-index:10001!important;
+    }
+
     .admin-screen .admin-app-shell .sidebar.active,
     .admin-screen .admin-app-shell .sidebar.open,
     .admin-screen .admin-app-shell .sidebar.show,
-    .admin-screen .admin-app-shell .sidebar.is-open{
+    .admin-screen .admin-app-shell .sidebar.is-open,
+    .admin-screen .admin-app-shell .sidebar.mobile-menu-open{
         transform:translateX(0)!important;
     }
 
@@ -1584,10 +1538,11 @@
 
     .admin-screen .admin-app-shell .mobile-menu-backdrop.active,
     .admin-screen .admin-app-shell .mobile-menu-backdrop.show,
-    .admin-screen .admin-app-shell .mobile-menu-backdrop.is-visible{
+    .admin-screen .admin-app-shell .mobile-menu-backdrop.is-visible,
+    .admin-screen .admin-app-shell .mobile-menu-backdrop.mobile-menu-visible{
         position:fixed!important;
         inset:0!important;
-        z-index:9999!important;
+        z-index:10000!important;
         display:block!important;
         background:rgba(0,12,25,.7);
         backdrop-filter:blur(3px);
@@ -1639,7 +1594,7 @@
     }
 
     .admin-screen .dashboard-stats{
-        grid-template-columns:repeat(3,minmax(0,1fr));
+        grid-template-columns:repeat(2,minmax(0,1fr));
         gap:10px;
     }
 
@@ -2212,129 +2167,164 @@
     }
 }
 
-/* =====================================================
-   INDEPENDENT SCROLLBARS - ACCOUNTS AND BUILD PLANS
-===================================================== */
-
-/* Account records */
-.admin-screen .panel .data-table{
-    width:100%;
-    table-layout:fixed;
-    border-collapse:collapse;
+.admin-screen .admin-sort-link{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    color:inherit;
+    text-decoration:none;
 }
 
-.admin-screen .panel .data-table thead{
-    display:table;
-    width:calc(100% - 14px);
-    table-layout:fixed;
+.admin-screen .admin-sort-link:hover{
+    color:#e0f5f8;
 }
 
-.admin-screen .panel .data-table tbody{
-    display:block;
-    width:100%;
-    max-height:430px;
-    overflow-y:auto;
-    overflow-x:hidden;
-    direction:rtl;
-    scrollbar-width:auto;
-    scrollbar-color:rgba(83,217,232,.9) rgba(7,31,49,.9);
+.admin-screen .admin-sort-link span{
+    color:#53d9e8;
+    font-size:11px;
+    font-weight:900;
 }
 
-.admin-screen .panel .data-table tbody::-webkit-scrollbar{
-    width:14px;
+.admin-screen .admin-table-filters select{
+    flex:0 1 190px;
 }
 
-.admin-screen .panel .data-table tbody::-webkit-scrollbar-track{
-    border:1px solid rgba(120,205,220,.16);
-    background:rgba(7,31,49,.78);
-    border-radius:999px;
+.admin-screen .user-actions{
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px;
 }
 
-.admin-screen .panel .data-table tbody::-webkit-scrollbar-thumb{
-    min-height:44px;
-    border:3px solid rgba(7,31,49,.78);
-    background:linear-gradient(180deg,rgba(83,217,232,.95),rgba(8,185,208,.82));
-    border-radius:999px;
+.admin-screen .user-actions form{
+    margin:0;
 }
 
-.admin-screen .panel .data-table tbody::-webkit-scrollbar-thumb:hover{
-    background:linear-gradient(180deg,#9af2f7,#08b9d0);
-    box-shadow:0 0 8px rgba(83,217,232,.35);
+.admin-screen .user-actions .btn{
+    min-height:36px;
+    padding:6px 9px;
+    font-size:11px;
 }
 
-.admin-screen .panel .data-table tbody tr{
-    display:table;
-    width:100%;
-    table-layout:fixed;
-    direction:ltr;
+.admin-screen .admin-bicycle-search a{
+    display:inline-flex;
+    justify-content:center;
+    align-items:center;
+    min-height:42px;
+    padding:8px 13px;
+    border:1px solid rgba(120,205,220,.3);
+    border-radius:9px;
+    background:rgba(8,185,208,.1);
+    color:#bceef3;
+    font-size:13px;
+    font-weight:850;
+    text-decoration:none;
 }
 
-.admin-screen .panel .data-table tbody td{
-    overflow-wrap:anywhere;
+.admin-screen .admin-bicycle-search a:hover{
+    border-color:#08b9d0;
+    background:rgba(8,185,208,.2);
 }
 
-/* Build Plans records */
-.admin-screen .admin-build-plans-page .admin-recent-table{
-    display:block;
-    width:100%;
-    table-layout:fixed;
-    border-collapse:collapse;
+.admin-screen .admin-pagination{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:10px 16px;
+    margin-top:14px;
 }
 
-.admin-screen .admin-build-plans-page .admin-recent-table thead{
-    display:table;
-    width:calc(100% - 14px);
-    table-layout:fixed;
+.admin-screen .admin-pagination-summary{
+    margin:0;
+    color:#a9cbd6;
+    font-size:12px;
 }
 
-.admin-screen .admin-build-plans-page .admin-recent-table tbody{
-    display:block;
-    width:100%;
-    max-height:430px;
-    overflow-y:auto;
-    overflow-x:hidden;
-    direction:rtl;
-    scrollbar-width:auto;
-    scrollbar-color:rgba(83,217,232,.9) rgba(7,31,49,.9);
+.admin-screen .admin-pagination-summary strong{
+    color:#e0f5f8;
 }
 
-.admin-screen .admin-build-plans-page .admin-recent-table tbody::-webkit-scrollbar{
-    width:14px;
+.admin-screen .admin-pagination-controls{
+    display:flex;
+    justify-content:flex-end;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:6px;
 }
 
-.admin-screen .admin-build-plans-page .admin-recent-table tbody::-webkit-scrollbar-track{
-    border:1px solid rgba(120,205,220,.16);
-    background:rgba(7,31,49,.78);
-    border-radius:999px;
+.admin-screen .admin-page-link,
+.admin-screen .admin-page-current{
+    display:inline-flex;
+    justify-content:center;
+    align-items:center;
+    min-height:34px;
+    padding:6px 9px;
+    border:1px solid rgba(120,205,220,.22);
+    border-radius:8px;
+    background:rgba(5,30,51,.55);
+    color:#c6e0e9;
+    font-size:11px;
+    font-weight:750;
+    line-height:1.2;
+    text-decoration:none;
+    white-space:nowrap;
 }
 
-.admin-screen .admin-build-plans-page .admin-recent-table tbody::-webkit-scrollbar-thumb{
-    min-height:44px;
-    border:3px solid rgba(7,31,49,.78);
-    background:linear-gradient(180deg,rgba(83,217,232,.95),rgba(8,185,208,.82));
-    border-radius:999px;
+.admin-screen a.admin-page-link:hover{
+    border-color:rgba(8,197,216,.55);
+    background:rgba(8,185,208,.16);
+    color:#e0f5f8;
 }
 
-.admin-screen .admin-build-plans-page .admin-recent-table tbody::-webkit-scrollbar-thumb:hover{
-    background:linear-gradient(180deg,#9af2f7,#08b9d0);
-    box-shadow:0 0 8px rgba(83,217,232,.35);
+.admin-screen .admin-page-link.is-disabled{
+    color:#7697a3;
+    cursor:not-allowed;
 }
 
-.admin-screen .admin-build-plans-page .admin-recent-table tbody tr{
-    display:table;
-    width:100%;
-    table-layout:fixed;
-    direction:ltr;
+.admin-screen .admin-page-current{
+    border-color:rgba(8,197,216,.35);
+    background:rgba(8,185,208,.13);
+    color:#81e7ee;
 }
 
-.admin-screen .admin-build-plans-page .admin-recent-table tbody td{
-    overflow-wrap:anywhere;
+.admin-screen .status-badge.is-admin{
+    border-color:rgba(154,201,255,.32);
+    background:rgba(85,145,235,.14);
+    color:#b8d5ff;
 }
 
-/* Smaller screens */
-@media(max-width:700px){
-    .admin-screen .panel .data-table tbody,
-    .admin-screen .admin-build-plans-page .admin-recent-table tbody{
-        max-height:380px;
+.admin-screen .status-badge.is-active{
+    border-color:rgba(75,220,160,.3);
+    background:rgba(30,145,105,.15);
+    color:#8ef0c4;
+}
+
+.admin-screen .status-badge.is-disabled{
+    border-color:rgba(255,105,120,.32);
+    background:rgba(160,35,55,.16);
+    color:#ffabb3;
+}
+
+.admin-screen button:focus-visible,
+.admin-screen input:focus-visible,
+.admin-screen select:focus-visible,
+.admin-screen a:focus-visible{
+    outline:2px solid #53d9e8;
+    outline-offset:2px;
+}
+
+@media(max-width:520px){
+    .admin-screen .admin-table-filters select{
+        flex:1 1 100%;
+    }
+
+    .admin-screen .admin-pagination{
+        align-items:flex-start;
+        flex-direction:column;
+    }
+
+    .admin-screen .admin-pagination-controls{
+        justify-content:flex-start;
+        width:100%;
     }
 }

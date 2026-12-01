@@ -6,6 +6,8 @@ require_login();
 $pageTitle = 'Bicycle Builder';
 $builderScriptPath = __DIR__ . '/../assets/js/builder.js';
 $builderScriptVersion = is_file($builderScriptPath) ? filemtime($builderScriptPath) : APP_VERSION;
+$modelScriptPath = __DIR__ . '/../assets/js/bicycle-model.js';
+$modelScriptVersion = is_file($modelScriptPath) ? filemtime($modelScriptPath) : APP_VERSION;
 $pdo = require __DIR__ . '/../config/database.php';
 $userId = current_user_id();
 $projectId = max(0, (int)(isset($_GET['project_id']) ? $_GET['project_id'] : 0));
@@ -18,7 +20,7 @@ $stmt->execute(array($userId));
 $bicycles = $stmt->fetchAll();
 
 if ($projectId > 0) {
-    $stmt = $pdo->prepare("SELECT p.*, bp.bicycle_type AS plan_bicycle_type, bp.bicycle_brand, bp.bicycle_model, bp.build_name, b.bicycle_id AS saved_bicycle_id, b.bicycle_name, b.bicycle_type AS saved_bicycle_type, b.brand AS saved_bicycle_brand, b.model AS saved_bicycle_model FROM projects p LEFT JOIN builder_plans bp ON bp.project_id = p.project_id LEFT JOIN bicycles b ON b.bicycle_id = p.bicycle_id AND b.user_id = p.user_id WHERE p.project_id = ? AND p.user_id = ? LIMIT 1");
+    $stmt = $pdo->prepare("SELECT p.*, bp.bicycle_type AS plan_bicycle_type, bp.bicycle_brand, bp.bicycle_model, bp.build_name, bp.updated_at AS builder_plan_updated_at, b.bicycle_id AS saved_bicycle_id, b.bicycle_name, b.bicycle_type AS saved_bicycle_type, b.brand AS saved_bicycle_brand, b.model AS saved_bicycle_model FROM projects p LEFT JOIN builder_plans bp ON bp.project_id = p.project_id LEFT JOIN bicycles b ON b.bicycle_id = p.bicycle_id AND b.user_id = p.user_id WHERE p.project_id = ? AND p.user_id = ? LIMIT 1");
     $stmt->execute(array($projectId, $userId));
     $project = $stmt->fetch();
 
@@ -59,6 +61,7 @@ $components = array(
     'grips' => 'Grips',
     'saddle' => 'Saddle',
     'seatpost' => 'Seatpost',
+    'seat_clamp' => 'Seat Clamp',
     'wheelset' => 'Wheelset',
     'front_tire' => 'Front Tire',
     'rear_tire' => 'Rear Tire',
@@ -87,6 +90,7 @@ $markers = array(
     'grips' => array(625, 105),
     'saddle' => array(225, 100),
     'seatpost' => array(245, 150),
+    'seat_clamp' => array(264, 134),
     'wheelset' => array(545, 300),
     'front_tire' => array(565, 205),
     'rear_tire' => array(135, 205),
@@ -140,6 +144,7 @@ $initial = array(
     'bikeType' => !empty($project['plan_bicycle_type']) ? $project['plan_bicycle_type'] : (isset($project['saved_bicycle_type']) ? $project['saved_bicycle_type'] : ''),
     'bikeBrand' => !empty($project['bicycle_brand']) ? $project['bicycle_brand'] : (isset($project['saved_bicycle_brand']) ? $project['saved_bicycle_brand'] : ''),
     'bikeModel' => !empty($project['bicycle_model']) ? $project['bicycle_model'] : (isset($project['saved_bicycle_model']) ? $project['saved_bicycle_model'] : ''),
+    'updatedAt' => !empty($project['builder_plan_updated_at']) ? date('c', strtotime($project['builder_plan_updated_at'])) : '',
     'parts' => $initialParts
 );
 
@@ -151,7 +156,7 @@ require __DIR__ . '/../includes/header.php';
         <div>
             <p class="eyebrow">BICYCLE PLANNING WORKSPACE</p>
             <h1><?= $projectId ? 'Edit Bicycle Plan' : 'Build Your Bicycle' ?></h1>
-            <p>Choose a bicycle type, select its components, compare listings, and save your plan.</p>
+            <p>Set up your bicycle profile, then build it step by step and find compatible parts.</p>
         </div>
         <div class="builder-heading-actions">
             <button type="button" class="user-guide-trigger" id="startUserGuide">ⓘ How to Use</button>
@@ -169,51 +174,50 @@ require __DIR__ . '/../includes/header.php';
     </div>
 
     <section class="builder-screen active" id="step-type" data-step="type">
-        <div class="builder-section-heading">
+        <div class="builder-section-heading bike-setup-heading">
             <div>
                 <p class="builder-eyebrow">STEP 1 OF 5</p>
-                <h2>What bicycle do you want to build?</h2>
-                <p>Choose an existing bicycle or select a type for a new build.</p>
+                <h2>Choose your bicycle</h2>
+                <p>Browse the bicycle models, then select one to start your build.</p>
             </div>
         </div>
 
-        <div class="builder-details-grid">
-            <label>
-                Select an Existing Bicycle (Optional)
+        <div class="bike-select-carousel" data-guide="builder-bike-type">
+            <h3 id="setupBikeTypeName" data-bike-type="<?= h(!empty($initial['bikeType']) ? $initial['bikeType'] : $bikeTypes[0]) ?>"><?= h(!empty($initial['bikeType']) ? strtoupper($initial['bikeType']) : strtoupper($bikeTypes[0])) ?></h3>
+            <div class="bike-select-stage">
+                <button type="button" class="bike-select-arrow" id="setupBikePrevious" aria-label="Previous bicycle type">‹</button>
+                <div class="bike-select-artwork"><svg id="setupBikeSvg" viewBox="0 0 700 390" role="img" aria-label="Bicycle type preview"></svg></div>
+                <button type="button" class="bike-select-arrow" id="setupBikeNext" aria-label="Next bicycle type">›</button>
+            </div>
+            <button type="button" class="builder-primary-button bike-select-confirm" id="confirmBikeType">Select Bicycle</button>
+            <p id="bikeSelectionStatus" class="bike-selection-status" role="status" aria-live="polite"></p>
+            <div class="bike-select-saved">
+                <label for="savedBicycle">Saved bicycle (optional)</label>
                 <select id="savedBicycle" data-guide="builder-existing-bike">
                     <option value="">Create a new bicycle build</option>
                     <?php foreach ($bicycles as $bicycle): ?>
-                        <option value="<?= (int)$bicycle['bicycle_id'] ?>" data-type="<?= h($bicycle['bicycle_type']) ?>" data-brand="<?= h($bicycle['brand']) ?>" data-model="<?= h($bicycle['model']) ?>" data-name="<?= h($bicycle['bicycle_name']) ?>" <?= isset($initial['bicycleId']) && $initial['bicycleId'] == $bicycle['bicycle_id'] ? 'selected' : '' ?>><?= h($bicycle['bicycle_name']) ?> - <?= h($bicycle['bicycle_type']) ?></option>
+                        <option value="<?= (int)$bicycle['bicycle_id'] ?>" data-type="<?= h($bicycle['bicycle_type']) ?>" data-brand="<?= h($bicycle['brand']) ?>" data-model="<?= h($bicycle['model']) ?>" data-name="<?= h($bicycle['bicycle_name']) ?>" <?= isset($initial['bicycleId']) && $initial['bicycleId'] == $bicycle['bicycle_id'] ? 'selected' : '' ?>><?= h($bicycle['bicycle_name']) ?> · <?= h($bicycle['bicycle_type']) ?><?= !empty($bicycle['brand']) ? ' · ' . h($bicycle['brand']) : '' ?><?= !empty($bicycle['model']) ? ' ' . h($bicycle['model']) : '' ?></option>
                     <?php endforeach; ?>
                 </select>
-            </label>
+            </div>
         </div>
 
-        <div class="bike-type-grid" id="bikeTypeGrid" data-guide="builder-bike-type">
-            <?php foreach ($bikeTypes as $type): ?>
-                <button type="button" class="bike-type-card" data-bike-type="<?= h($type) ?>">
-                    <span class="bike-type-icon"><?= bicycle_type_icon_svg($type, 'builder') ?></span>
-                    <strong><?= h($type) ?></strong>
-                    <span class="bike-type-check">✓</span>
-                </button>
-            <?php endforeach; ?>
-        </div>
-
-        <div class="builder-details-grid" data-guide="builder-details">
-            <label>Bicycle Name<input type="text" id="bicycleName" maxlength="150" placeholder="Example: My Dream Bike"></label>
-            <label>Build Plan Name<input type="text" id="buildName" maxlength="150" placeholder="Example: Mountain Bike Upgrade"></label>
-            <label>Bicycle Brand (Optional)<input type="text" id="bikeBrand" maxlength="120" list="bikeBrandOptions" placeholder="Trek, Giant, Specialized">
+        <input type="hidden" id="bikeTypeValue" value="">
+        <div class="bike-setup-fields-grid" data-guide="builder-details">
+            <label class="bike-setup-field" for="bicycleName"><span>Bicycle name</span><input type="text" id="bicycleName" maxlength="150" placeholder="Example: My Dream Bike"></label>
+            <label class="bike-setup-field" for="buildName"><span>Build plan name</span><input type="text" id="buildName" maxlength="150" placeholder="Example: Mountain Bike Upgrade"></label>
+            <label class="bike-setup-field" for="bikeBrand"><span>Bicycle brand <small>OPTIONAL</small></span><input type="text" id="bikeBrand" maxlength="120" list="bikeBrandOptions" placeholder="Trek, Giant, Specialized">
                 <datalist id="bikeBrandOptions">
                     <option value="Trek"><option value="Giant"><option value="Specialized"><option value="Merida"><option value="Cannondale"><option value="Scott"><option value="Marin"><option value="Canyon"><option value="Polygon"><option value="Santa Cruz">
                 </datalist>
             </label>
-            <label>Bicycle Model (Optional)<input type="text" id="bikeModel" maxlength="120" placeholder="Example: Marlin 5"></label>
-            <label>Target Budget (₱)<input type="number" id="targetBudget" min="0" step="0.01" placeholder="Example: 15000"></label>
+            <label class="bike-setup-field" for="bikeModel"><span>Bicycle model <small>OPTIONAL</small></span><input type="text" id="bikeModel" maxlength="120" placeholder="Example: Marlin 5"></label>
+            <label class="bike-setup-field bike-setup-budget-field" for="targetBudget"><span>Target budget <small>OPTIONAL</small></span><span class="bike-setup-currency-input"><b aria-hidden="true">₱</b><input type="number" id="targetBudget" min="0" max="999999999" step="0.01" placeholder="15000" inputmode="decimal"></span></label>
         </div>
 
         <div class="builder-step-actions">
-            <span class="builder-note">You can edit these details later. This is a planning tool, not a checkout page.</span>
-            <button type="button" class="builder-primary-button" id="toBikeModel">Continue to Bicycle Builder</button>
+            <span class="builder-note">Your details stay editable. This is a planning tool, not a checkout page.</span>
+            <button type="button" class="builder-primary-button bike-setup-continue" id="toBikeModel">Continue to Build <span aria-hidden="true">→</span></button>
         </div>
         <p class="builder-message" id="typeMessage" role="status"></p>
     </section>
@@ -223,25 +227,39 @@ require __DIR__ . '/../includes/header.php';
             <div>
                 <p class="builder-eyebrow">STEP 2 OF 5</p>
                 <h2 id="modelTitle">Build your bicycle</h2>
-                <p>Click a component marker on the 2D bicycle or choose from the component list.</p>
+                <p>Assemble your bicycle one stage at a time. Choose a part to preview it on the 2D model.</p>
             </div>
-            <div class="builder-type-chip" id="selectedBikeType"></div>
-        </div>
-
-        <div class="builder-live-summary">
-            <div><span>Selected Parts</span><strong id="modelPartCount">0</strong></div>
-            <div><span>Estimated Selected Parts Cost</span><strong id="modelPartTotal">₱0.00</strong></div>
-            <div><span>Target Budget</span><strong id="modelTargetBudget">Not set</strong></div>
+            <div class="builder-model-heading-actions">
+                <div class="builder-type-chip" id="selectedBikeType"></div>
+                <a class="builder-model-top-link" href="<?= h(url('bicycles.php')) ?>">My Builds</a>
+                <button type="button" class="builder-primary-button" id="modelSavePlan">Save Plan</button>
+            </div>
         </div>
 
         <div class="builder-workspace" data-guide="builder-model">
+            <section class="assembly-stage-panel" aria-label="Bicycle assembly stages" data-guide="builder-assembly-stages">
+                <div class="assembly-stage-heading">
+                    <div>
+                        <p class="builder-eyebrow">2D ASSEMBLY GUIDE</p>
+                        <h3 id="assemblyStageTitle">Frame</h3>
+                        <p id="assemblyStageDescription">Start with a frame that matches your bicycle type.</p>
+                    </div>
+                </div>
+                <div class="assembly-stage-progress-row">
+                    <span id="assemblyStageCount" aria-live="polite">Stage 1 of 10</span>
+                    <span id="assemblyStageSelectionStatus" role="status" aria-live="polite">Required component not selected</span>
+                </div>
+                <progress id="assemblyStageProgress" max="10" value="1" aria-label="Assembly stage progress">1 of 10</progress>
+                <div id="assemblyStageNavigation" class="assembly-stage-navigation" role="group" aria-label="Choose an assembly stage"></div>
+                <div id="assemblyComponentChoices" class="assembly-component-choices" role="group" aria-label="Choose a component to find parts"></div>
+            </section>
+
             <div class="builder-bike-panel">
                 <div class="builder-panel-heading">
                     <h3 id="bikeDiagramLabel">Your 2D Bicycle</h3>
-                    <span class="builder-hint">Green markers show selected components. Amber markers need a fit check.</span>
                 </div>
 
-                <div class="interactive-bike-canvas">
+                <div class="interactive-bike-canvas" data-guide="builder-2d-model">
                     <svg id="interactiveBikeSvg" viewBox="0 0 700 390" class="bike-svg interactive-bike-svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Interactive bicycle model">
                         <defs>
                             <linearGradient id="framePaint" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#25a76b"/><stop offset="1" stop-color="#11613d"/></linearGradient>
@@ -295,34 +313,26 @@ require __DIR__ . '/../includes/header.php';
                     </svg>
                 </div>
 
-                <div class="builder-model-legend">
-                    <span><i class="legend-dot legend-selected"></i> Part selected</span>
-                    <span><i class="legend-dot legend-empty"></i> Not selected</span>
-                    <span><i class="legend-dot legend-warning"></i> Check fit</span>
-                </div>
-                <div class="component-list-heading">
-                    <h3 class="component-list-title">Components for this bicycle</h3>
-                    <span id="componentTypeNote">The list changes based on bicycle type.</span>
-                </div>
-                <div class="component-list builder-component-list" id="builderComponentList">
-                    <?php foreach ($components as $key => $label): ?>
-                        <button type="button" class="component-button" data-component="<?= h($key) ?>">
-                            <span><?= h($label) ?></span>
-                            <small data-component-status="<?= h($key) ?>">Choose</small>
-                        </button>
-                    <?php endforeach; ?>
-                </div>
-                <p class="builder-message" id="modelMessage" role="status"></p>
             </div>
 
             <aside class="builder-side-panel">
-                <h3>Your Current Build</h3>
-                <p class="builder-hint">Your selected parts and their planned prices appear here.</p>
-                <div id="modelSelectedParts" class="model-selected-parts"></div>
-                <div class="builder-side-total"><span>Current Total</span><strong id="modelSideTotal">₱0.00</strong></div>
+                <div class="assembly-review-heading">
+                    <h3>Review Build</h3>
+                    <span id="modelSelectedCount" class="builder-selected-count">0 parts</span>
+                </div>
+                <p class="builder-hint">Your selected components and estimated prices update here.</p>
+                <div id="modelSelectedParts" class="model-selected-parts" aria-live="polite"></div>
+                <div class="builder-side-total"><span>Estimated Total</span><strong id="modelSideTotal">₱0.00</strong></div>
                 <button type="button" class="builder-primary-button builder-full-button" id="toReviewFromModel">Review Build</button>
-                <button type="button" class="builder-secondary-button builder-full-button" id="backToBikeType">Back to Bike Details</button>
             </aside>
+        </div>
+        <div class="builder-model-actions">
+            <button type="button" class="builder-secondary-button" id="backToBikeType">← Previous</button>
+            <p id="modelMessage" class="builder-message" role="status" aria-live="polite"></p>
+            <div class="builder-model-next-actions">
+                <button type="button" class="builder-secondary-button" id="assemblyPrevious" aria-label="Previous assembly stage">Previous Stage</button>
+                <button type="button" class="builder-primary-button" id="assemblyNext" aria-label="Next assembly stage" aria-describedby="assemblyStageSelectionStatus">Next Stage</button>
+            </div>
         </div>
     </section>
 
@@ -345,7 +355,7 @@ require __DIR__ . '/../includes/header.php';
 
         <form id="builderSearchForm" class="builder-live-search-form" data-guide="builder-search">
             <div class="builder-search-toolbar">
-                <div class="builder-search-keyword-field">
+                <div class="builder-search-keyword-field" data-guide="builder-search-keyword">
                     <label for="productKeyword">Search Bicycle Parts</label>
                     <div class="builder-search-input-group">
                         <input type="search" id="productKeyword" placeholder="Example: Aluminum, Hydraulic, 31.8mm" autocomplete="off">
@@ -357,7 +367,7 @@ require __DIR__ . '/../includes/header.php';
                         </button>
                     </div>
                 </div>
-                <div class="builder-search-mode-field">
+                <div class="builder-search-mode-field" data-guide="builder-search-filter">
                     <label for="searchFilterMode">Search By</label>
                     <select id="searchFilterMode">
                         <option value="brand">Brand</option>
@@ -426,7 +436,7 @@ require __DIR__ . '/../includes/header.php';
         </div>
 
         <div id="builderMessage" class="builder-search-status" role="status" aria-live="polite"></div>
-        <div id="builderResults" class="builder-product-results"></div>
+        <div id="builderResults" class="builder-product-results" data-guide="builder-results"></div>
     </section>
 
     <section class="builder-screen" id="step-confirm" data-step="confirm" hidden>
@@ -449,7 +459,7 @@ require __DIR__ . '/../includes/header.php';
             <strong>Specifications Not Verified</strong>
             <p>We couldn't verify all fit details for this listing. Check the product specifications before adding it.</p>
         </div>
-        <div class="builder-step-actions">
+        <div class="builder-step-actions" data-guide="builder-confirm-actions">
             <button type="button" class="builder-secondary-button" id="cancelProductSelection">Cancel</button>
             <button type="button" class="builder-primary-button" id="confirmAddProduct">Add to My Bike</button>
         </div>
@@ -464,7 +474,7 @@ require __DIR__ . '/../includes/header.php';
             </div>
             <button type="button" class="builder-secondary-button" id="backToModelFromReview">← Continue Building</button>
         </div>
-        <div class="builder-review-summary">
+        <div class="builder-review-summary" data-guide="builder-review-summary">
             <div><span>Bicycle Type</span><strong id="reviewBikeType">Not selected</strong></div>
             <div><span>Target Budget</span><strong id="reviewBudget">₱0.00</strong></div>
             <div><span>Estimated Parts Total</span><strong id="reviewTotal">₱0.00</strong></div>
@@ -479,29 +489,10 @@ require __DIR__ . '/../includes/header.php';
         <p class="builder-message" id="savePlanMessage" role="status"></p>
         <div class="builder-step-actions builder-save-actions">
             <button type="button" class="builder-secondary-button" id="cancelEditButton" hidden>Cancel</button>
-            <button type="button" class="builder-primary-button" id="savePlanButton">Save Build Plan</button>
+            <button type="button" class="builder-primary-button" id="savePlanButton" data-guide="builder-save">Save Build Plan</button>
         </div>
     </section>
 
-    <div class="user-guide-backdrop" id="userGuideBackdrop" hidden></div>
-    <div class="user-guide-panel" id="userGuidePanel" role="dialog" aria-modal="true" aria-labelledby="userGuideTitle" aria-describedby="userGuideText" hidden>
-        <div class="user-guide-panel-top">
-            <span class="user-guide-label" id="userGuideCount"></span>
-            <button type="button" class="user-guide-close" id="userGuideClose" aria-label="Close guide">×</button>
-        </div>
-        <h3 id="userGuideTitle"></h3>
-        <p id="userGuideText"></p>
-        <div class="user-guide-progress">
-            <div class="user-guide-progress-fill" id="userGuideProgress"></div>
-        </div>
-        <div class="user-guide-panel-actions">
-            <span class="user-guide-counter" id="userGuideCounter"></span>
-            <div class="user-guide-buttons">
-                <button type="button" class="user-guide-button" id="userGuidePrevious">Previous</button>
-                <button type="button" class="user-guide-button primary" id="userGuideNext">Next</button>
-            </div>
-        </div>
-    </div>
 </div>
 
 <style>
@@ -562,7 +553,5 @@ window.BICYCLE_BUILDER = <?= json_encode(array(
 </script>
 
 <script src="<?= h(url('assets/js/builder.js')) ?>?v=<?= h($builderScriptVersion) ?>"></script>
-<script src="<?= h(url('assets/js/bicycle-model.js')) ?>?v=20261126-5"></script>
-<script src="<?= h(url('assets/js/user-guide.js')) ?>?v=4"></script>
-
+<script src="<?= h(url('assets/js/bicycle-model.js')) ?>?v=<?= h($modelScriptVersion) ?>"></script>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

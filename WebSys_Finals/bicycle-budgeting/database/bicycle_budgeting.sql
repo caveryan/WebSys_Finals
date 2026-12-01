@@ -93,11 +93,47 @@ CREATE TABLE IF NOT EXISTS project_build_parts (
     compatibility_json LONGTEXT NULL,
     compatibility_status ENUM('compatible','needs_review','incompatible') NOT NULL DEFAULT 'needs_review',
     forced_incompatible TINYINT(1) NOT NULL DEFAULT 0,
+    is_paid TINYINT(1) NOT NULL DEFAULT 0,
+    paid_at DATETIME NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY uq_project_build_component (project_id, component_key),
     KEY idx_build_parts_project (project_id),
     CONSTRAINT fk_project_build_parts_project FOREIGN KEY (project_id) REFERENCES projects(project_id) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+SET @column_exists = (
+    SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'project_build_parts' AND COLUMN_NAME = 'is_paid'
+);
+SET @sql = IF(@column_exists = 0, 'ALTER TABLE project_build_parts ADD COLUMN is_paid TINYINT(1) NOT NULL DEFAULT 0 AFTER forced_incompatible', 'SELECT 1');
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @column_exists = (
+    SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'project_build_parts' AND COLUMN_NAME = 'paid_at'
+);
+SET @sql = IF(@column_exists = 0, 'ALTER TABLE project_build_parts ADD COLUMN paid_at DATETIME NULL AFTER is_paid', 'SELECT 1');
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+CREATE TABLE IF NOT EXISTS project_build_purchase_history (
+    history_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    project_id INT NOT NULL,
+    event_type ENUM('paid','planned','completed','reopened') NOT NULL,
+    component_label VARCHAR(100) NULL,
+    product_title VARCHAR(255) NULL,
+    brand VARCHAR(120) NULL,
+    price DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_build_purchase_history_project (project_id, history_id),
+    KEY idx_build_purchase_history_user (user_id, history_id),
+    CONSTRAINT fk_build_purchase_history_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_build_purchase_history_project FOREIGN KEY (project_id) REFERENCES projects(project_id) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS parts_catalog (

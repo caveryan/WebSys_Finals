@@ -63,35 +63,6 @@ $remaining = max(0, $totalBudget - $totalSavings);
 
 require __DIR__ . '/includes/header.php';
 ?>
-<style>
-.history-vertical-slider{width:100%;margin-top:14px}
-.history-vertical-viewport{height:150px;width:100%;overflow-x:hidden;overflow-y:auto;border-radius:15px;scroll-snap-type:y mandatory;scroll-behavior:smooth;overscroll-behavior-y:contain}
-.history-vertical-track{display:flex;flex-direction:column;gap:10px;width:100%}
-.history-vertical-slide{display:flex;flex:0 0 150px;width:100%;height:150px;min-width:0;box-sizing:border-box;justify-content:space-between;align-items:center;gap:20px;padding:24px;border:1px solid rgba(120,205,220,.23);border-radius:15px;background:rgba(22,68,93,.68);box-shadow:var(--shadow);scroll-snap-align:start;scroll-snap-stop:always;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
-.history-vertical-info{flex:1;min-width:0}
-.history-vertical-info strong{display:block;color:#e0f5f8;font-size:16px;overflow-wrap:anywhere}
-.history-vertical-info p{margin:7px 0;color:#a9cbd6;font-size:13px;overflow-wrap:anywhere}
-.history-vertical-info small{color:#91b8c5;font-size:11px}
-.history-vertical-amount{flex-shrink:0;color:#53d9e8;font-size:24px;font-weight:800;text-align:right}
-.history-vertical-hint{margin:9px 0 0;color:#91b8c5;font-size:11px;text-align:center}
-.savings-history-heading{display:flex;justify-content:space-between;align-items:center;gap:14px}
-.savings-history-heading>div{min-width:0}
-.savings-history-full-link{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;min-height:40px;padding:8px 12px;border:1px solid rgba(83,217,232,.35);border-radius:8px;background:rgba(8,185,208,.12);color:#8cebf3;text-decoration:none;font-size:12px;font-weight:750;transition:background .2s ease,border-color .2s ease}
-.savings-history-full-link:hover{background:rgba(8,185,208,.23);border-color:#53d9e8}
-@media(max-width:600px){
-    .history-vertical-slide{padding:18px;gap:12px}
-    .history-vertical-info strong{font-size:14px}
-    .history-vertical-info p{font-size:12px}
-    .history-vertical-amount{font-size:19px}
-    .savings-history-heading{align-items:flex-start;flex-direction:column}
-}
-@media(max-width:380px){
-    .history-vertical-viewport{height:165px}
-    .history-vertical-slide{height:165px;flex-basis:165px;align-items:flex-start;flex-direction:column;padding:15px;gap:8px}
-    .history-vertical-amount{align-self:flex-end;font-size:20px}
-}
-</style>
-
 <div class="page-header">
     <div>
         <p class="eyebrow">YOUR SAVINGS GOALS</p>
@@ -196,27 +167,4 @@ require __DIR__ . '/includes/header.php';
     <?php endif; ?>
 </section>
 
-<div class="user-guide-backdrop" id="userGuideBackdrop" hidden></div>
-<div class="user-guide-panel" id="userGuidePanel" role="dialog" aria-modal="true" aria-labelledby="userGuideTitle" hidden>
-    <div class="user-guide-panel-top">
-        <div>
-            <p class="user-guide-label" id="userGuideCount">HOW TO USE</p>
-            <h3 id="userGuideTitle">Savings Guide</h3>
-        </div>
-        <button type="button" class="user-guide-close" id="userGuideClose" aria-label="Close guide">×</button>
-    </div>
-    <p id="userGuideText"></p>
-    <div class="user-guide-progress">
-        <div class="user-guide-progress-fill" id="userGuideProgress"></div>
-    </div>
-    <div class="user-guide-panel-actions">
-        <span class="user-guide-counter" id="userGuideCounter"></span>
-        <div class="user-guide-buttons">
-            <button type="button" class="user-guide-button" id="userGuidePrevious">Previous</button>
-            <button type="button" class="user-guide-button primary" id="userGuideNext">Next</button>
-        </div>
-    </div>
-</div>
-
-<script src="<?= h(url('assets/js/user-guide.js')) ?>?v=<?= APP_VERSION ?>"></script>
 <?php require __DIR__ . '/includes/footer.php'; ?>

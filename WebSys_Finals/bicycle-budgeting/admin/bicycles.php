@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/helpers.php';
 require_admin();
 
 $pageTitle = 'All Bicycles';
@@ -7,7 +8,52 @@ $currentPage = 'bicycles.php';
 
 $pdo = require __DIR__ . '/../config/database.php';
 
-$search = isset($_GET['search']) ? trim($_GET['search']) : '';
+$search = isset($_GET['search']) && is_string($_GET['search']) ? trim($_GET['search']) : '';
+
+$conditions = array();
+$params = array();
+if ($search !== '') {
+    $conditions[] = '(
+        b.bicycle_name LIKE ?
+        OR b.bicycle_type LIKE ?
+        OR b.brand LIKE ?
+        OR b.model LIKE ?
+        OR u.full_name LIKE ?
+        OR u.email LIKE ?
+    )';
+    $keyword = '%' . $search . '%';
+    $params = array($keyword, $keyword, $keyword, $keyword, $keyword, $keyword);
+}
+$whereSql = !empty($conditions) ? ' WHERE ' . implode(' AND ', $conditions) : '';
+$countStmt = $pdo->prepare('
+    SELECT COUNT(*)
+    FROM bicycles b
+    LEFT JOIN users u ON b.user_id = u.user_id
+' . $whereSql);
+$countStmt->execute($params);
+$filteredBicycles = (int)$countStmt->fetchColumn();
+
+$sortColumns = array(
+    'bicycle' => 'b.bicycle_name',
+    'type' => 'b.bicycle_type',
+    'brand' => 'b.brand',
+    'model' => 'b.model',
+    'owner' => 'u.full_name',
+    'email' => 'u.email'
+);
+$requestedSort = isset($_GET['sort']) && is_string($_GET['sort']) ? $_GET['sort'] : '';
+$sortKey = isset($sortColumns[$requestedSort]) ? $requestedSort : 'bicycle';
+$direction = isset($_GET['direction']) && is_string($_GET['direction']) && strtolower($_GET['direction']) === 'asc' ? 'ASC' : 'DESC';
+$pageSize = 25;
+$pageCount = max(1, (int)ceil($filteredBicycles / $pageSize));
+$page = isset($_GET['page']) && !is_array($_GET['page']) ? max(1, min($pageCount, (int)$_GET['page'])) : 1;
+$offset = ($page - 1) * $pageSize;
+$tableFilters = array();
+if ($search !== '') {
+    $tableFilters['search'] = $search;
+}
+$tableFilters['sort'] = $sortKey;
+$tableFilters['direction'] = strtolower($direction);
 
 $sql = "
     SELECT
@@ -22,32 +68,8 @@ $sql = "
     FROM bicycles b
     LEFT JOIN users u ON b.user_id = u.user_id
 ";
-
-$params = array();
-
-if ($search !== '') {
-    $sql .= "
-        WHERE b.bicycle_name LIKE ?
-        OR b.bicycle_type LIKE ?
-        OR b.brand LIKE ?
-        OR b.model LIKE ?
-        OR u.full_name LIKE ?
-        OR u.email LIKE ?
-    ";
-
-    $keyword = '%' . $search . '%';
-
-    $params = array(
-        $keyword,
-        $keyword,
-        $keyword,
-        $keyword,
-        $keyword,
-        $keyword
-    );
-}
-
-$sql .= " ORDER BY b.bicycle_id DESC";
+$sql .= $whereSql . ' ORDER BY ' . $sortColumns[$sortKey] . ' ' . $direction . ', b.bicycle_id DESC';
+$sql .= ' LIMIT ' . (int)$pageSize . ' OFFSET ' . (int)$offset;
 
 $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
@@ -121,12 +143,12 @@ require __DIR__ . '/../includes/header.php';
             <table class="data-table admin-recent-table">
                 <thead>
                     <tr>
-                        <th>BICYCLE</th>
-                        <th>TYPE</th>
-                        <th>BRAND</th>
-                        <th>MODEL</th>
-                        <th>OWNER</th>
-                        <th>EMAIL ADDRESS</th>
+                        <th><?= admin_sort_link('admin/bicycles.php', 'Bicycle', 'bicycle', $sortKey, $direction, $tableFilters) ?></th>
+                        <th><?= admin_sort_link('admin/bicycles.php', 'Type', 'type', $sortKey, $direction, $tableFilters) ?></th>
+                        <th><?= admin_sort_link('admin/bicycles.php', 'Brand', 'brand', $sortKey, $direction, $tableFilters) ?></th>
+                        <th><?= admin_sort_link('admin/bicycles.php', 'Model', 'model', $sortKey, $direction, $tableFilters) ?></th>
+                        <th><?= admin_sort_link('admin/bicycles.php', 'Owner', 'owner', $sortKey, $direction, $tableFilters) ?></th>
+                        <th><?= admin_sort_link('admin/bicycles.php', 'Email Address', 'email', $sortKey, $direction, $tableFilters) ?></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -173,11 +195,7 @@ require __DIR__ . '/../includes/header.php';
             </table>
         </div>
 
-        <div class="admin-bicycle-footer">
-            Showing <?= number_format(count($bicycles)) ?>
-            <?= count($bicycles) === 1 ? 'bicycle' : 'bicycles' ?>
-            <?= $search !== '' ? ' matching your search' : ' in the records' ?>.
-        </div>
+        <?= admin_pagination_markup('admin/bicycles.php', $page, $pageSize, $filteredBicycles, $tableFilters) ?>
     </section>
 </div>
 

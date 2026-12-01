@@ -197,14 +197,9 @@ if ($profilePicture !== '') {
                     <span>Bicycle Builder</span>
                 </a>
 
-                <a class="<?= $currentPage === 'marketplaces.php' ? 'active' : '' ?>" href="<?= h(url('marketplaces.php')) ?>">
-                    <span class="sidebar-nav-icon">▤</span>
-                    <span>Marketplace</span>
-                </a>
-
                 <a class="<?= $currentPage === 'expenses.php' ? 'active' : '' ?>" href="<?= h(url('expenses.php')) ?>">
-                    <span class="sidebar-nav-icon">₱</span>
-                    <span>Expenses</span>
+                    <span class="sidebar-nav-icon">✓</span>
+                    <span>Build Purchases</span>
                 </a>
 
                 <a class="<?= ($currentPage === 'savings.php' || $currentPage === 'savings-history.php') ? 'active' : '' ?>" href="<?= h(url('savings.php')) ?>">
