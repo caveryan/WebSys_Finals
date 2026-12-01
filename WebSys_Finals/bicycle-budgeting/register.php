@@ -67,7 +67,7 @@ require __DIR__ . '/includes/header.php';
 ?>
 
 <style>
-.register-screen{min-height:100vh;background:linear-gradient(135deg,rgba(5,20,38,.82),rgba(7,55,76,.68)),url('<?= h(url('assets/images/cycling-background.jpg')) ?>') center center/cover fixed no-repeat}
+.register-screen{min-height:100vh;background:linear-gradient(135deg,rgba(5,20,38,.82),rgba(7,55,76,.68))}
 .register-main{width:100%;max-width:none;margin:0;padding:0}
 .register-page{width:100%;min-height:100vh;min-height:100svh;padding:30px 22px;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
 .register-card{width:100%;max-width:650px;padding:clamp(30px,4vw,48px);background:linear-gradient(145deg,rgba(22,68,93,.93),rgba(10,39,62,.95));border:1px solid rgba(8,185,208,.38);border-radius:25px;box-shadow:0 24px 65px rgba(0,0,0,.35);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-sizing:border-box}
@@ -79,10 +79,10 @@ require __DIR__ . '/includes/header.php';
 .register-field{min-width:0}
 .register-field.full{grid-column:1/-1}
 .register-field label{display:block;margin-bottom:9px;color:#a5e5e9;font-size:13px;font-weight:700}
-.register-field input{width:100%;height:53px;padding:0 15px;border:1px solid rgba(8,185,208,.28);border-radius:11px;outline:none;background:rgba(5,28,47,.62);color:#d5f1f4;font-size:14px;box-sizing:border-box;transition:.2s}
+.register-field input{width:100%;height:44px;padding:0 12px;border:1px solid rgba(8,185,208,.28);border-radius:9px;outline:none;background:rgba(5,28,47,.62);color:#d5f1f4;font-size:14px;box-sizing:border-box;transition:.2s}
 .register-field input:focus{border-color:#08c5d8;box-shadow:0 0 0 3px rgba(8,185,208,.13)}
 .register-field input::placeholder{color:#78aeb9}
-.register-submit{grid-column:1/-1;width:100%;height:56px;margin-top:5px;border:0;border-radius:12px;background:#08b9d0;color:#082d43;font-size:15px;font-weight:800;cursor:pointer;transition:.2s}
+.register-submit{grid-column:1/-1;width:100%;height:44px;margin-top:5px;border:0;border-radius:9px;background:#08b9d0;color:#082d43;font-size:15px;font-weight:800;cursor:pointer;transition:.2s}
 .register-submit:hover{background:#28cce0;transform:translateY(-2px)}
 .register-errors{margin-bottom:20px;padding:13px 16px;border:1px solid rgba(255,125,125,.35);border-radius:12px;background:rgba(130,35,50,.22);color:#ffd0d0;font-size:13px;line-height:1.6}
 .register-switch{text-align:center;margin:25px 0 0;color:#b9dde4;font-size:14px}

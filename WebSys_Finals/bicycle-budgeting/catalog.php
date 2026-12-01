@@ -31,7 +31,7 @@ $sections = array(
     array(
         'number' => '03',
         'title' => 'Bicycle Builder',
-        'description' => 'Use the Bicycle Builder to create a bicycle plan, select components, and calculate the estimated build cost.',
+        'description' => 'Use the Bicycle Builder to create a bicycle plan, select components, and calculate the Estimated Selected Parts Cost.',
         'steps' => array(
             'Open Bicycle Builder from the navigation menu.',
             'Choose an existing bicycle or create a new bicycle build.',

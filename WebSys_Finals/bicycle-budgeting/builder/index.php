@@ -4,6 +4,8 @@ require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/bicycle_visuals.php';
 require_login();
 $pageTitle = 'Bicycle Builder';
+$builderScriptPath = __DIR__ . '/../assets/js/builder.js';
+$builderScriptVersion = is_file($builderScriptPath) ? filemtime($builderScriptPath) : APP_VERSION;
 $pdo = require __DIR__ . '/../config/database.php';
 $userId = current_user_id();
 $projectId = max(0, (int)(isset($_GET['project_id']) ? $_GET['project_id'] : 0));
@@ -228,7 +230,7 @@ require __DIR__ . '/../includes/header.php';
 
         <div class="builder-live-summary">
             <div><span>Selected Parts</span><strong id="modelPartCount">0</strong></div>
-            <div><span>Estimated Build Cost</span><strong id="modelPartTotal">₱0.00</strong></div>
+            <div><span>Estimated Selected Parts Cost</span><strong id="modelPartTotal">₱0.00</strong></div>
             <div><span>Target Budget</span><strong id="modelTargetBudget">Not set</strong></div>
         </div>
 
@@ -511,24 +513,24 @@ require __DIR__ . '/../includes/header.php';
 .builder-search-keyword-field,.builder-search-mode-field{display:flex;flex-direction:column;gap:7px;min-width:0}
 .builder-search-keyword-field>label,.builder-search-mode-field>label{color:#d8e8f2;font-size:12px;font-weight:700}
 .builder-search-input-group{display:flex;align-items:stretch;gap:7px;width:100%}
-.builder-search-input-group input,.builder-search-mode-field select{width:100%;height:44px;min-width:0;padding:10px 12px;box-sizing:border-box;border:1px solid rgba(154,194,220,.25);border-radius:8px;background:#102d47;color:#f1f8fc;font-size:13px}
+.builder-search-input-group input,.builder-search-mode-field select{width:100%;height:42px;min-width:0;padding:8px 11px;box-sizing:border-box;border:1px solid rgba(154,194,220,.25);border-radius:8px;background:#102d47;color:#f1f8fc;font-size:13px}
 .builder-search-input-group input::placeholder{color:#91adbf}
 .builder-search-mode-field select{appearance:none;-webkit-appearance:none;padding-right:36px;background-image:linear-gradient(45deg,transparent 50%,#a9cbd6 50%),linear-gradient(135deg,#a9cbd6 50%,transparent 50%);background-position:calc(100% - 17px) 19px,calc(100% - 12px) 19px;background-size:5px 5px,5px 5px;background-repeat:no-repeat;cursor:pointer}
-.builder-search-submit{display:flex;align-items:center;justify-content:center;flex:0 0 48px;width:48px;height:44px;min-height:44px;padding:0;border:0;border-radius:8px;background:#08b9d0;color:#08243b;cursor:pointer}
+.builder-search-submit{display:flex;align-items:center;justify-content:center;flex:0 0 44px;width:44px;height:44px;min-height:44px;padding:0;border:0;border-radius:8px;background:#08b9d0;color:#08243b;cursor:pointer}
 .builder-search-submit:hover{background:#36d0df}
 .builder-search-submit svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .builder-search-filter-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 .builder-search-filter-fields .builder-filter-panel{display:grid;grid-template-columns:125px minmax(0,1fr);align-items:center;gap:8px 12px;min-width:0;margin:0;padding:11px 13px;background:rgba(17,48,72,.72);border:1px solid rgba(154,194,220,.16);border-radius:9px}
 .builder-search-filter-fields #brandFilterPanel[hidden],.builder-search-filter-fields #budgetFilterPanel[hidden]{display:none!important}
 .builder-search-filter-fields label{color:#d8e8f2;font-size:12px;font-weight:700}
-.builder-search-filter-fields input,.builder-search-filter-fields select{width:100%;height:39px;min-width:0;padding:8px 12px;box-sizing:border-box;border:1px solid rgba(154,194,220,.25);border-radius:8px;background:#102d47;color:#f1f8fc;font-size:12px}
+.builder-search-filter-fields input,.builder-search-filter-fields select{width:100%;height:42px;min-width:0;padding:8px 11px;box-sizing:border-box;border:1px solid rgba(154,194,220,.25);border-radius:8px;background:#102d47;color:#f1f8fc;font-size:12px}
 .builder-search-filter-fields select{appearance:none;-webkit-appearance:none;padding-right:34px;background-image:linear-gradient(45deg,transparent 50%,#a9cbd6 50%),linear-gradient(135deg,#a9cbd6 50%,transparent 50%);background-position:calc(100% - 17px) 16px,calc(100% - 12px) 16px;background-size:5px 5px,5px 5px;background-repeat:no-repeat;cursor:pointer}
 .builder-search-filter-fields #brandFilterPanel p{grid-column:2;margin:0;color:#9bb8c8;font-size:10px}
 .builder-search-filter-fields #budgetFilterPanel label[hidden],.builder-search-filter-fields #budgetFilterPanel input[hidden]{display:none!important}
 .builder-filter-tabs[hidden]{display:none!important}
 #builderResultsToolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:13px 0 9px;padding:10px 12px;background:rgba(17,48,72,.58);border:1px solid rgba(154,194,220,.14);border-radius:9px}
 #builderResultsToolbar label{display:flex;align-items:center;gap:10px;color:#d8e8f2;font-size:12px;font-weight:700}
-#productSort{min-width:190px;height:38px;padding:7px 32px 7px 10px;border:1px solid rgba(154,194,220,.25);border-radius:8px;background:#102d47;color:#f1f8fc;font-size:12px;cursor:pointer}
+#productSort{min-width:190px;height:40px;padding:7px 32px 7px 10px;border:1px solid rgba(154,194,220,.25);border-radius:8px;background:#102d47;color:#f1f8fc;font-size:12px;cursor:pointer}
 @media(max-width:650px){
     .builder-search-toolbar{grid-template-columns:minmax(0,1fr) 125px;gap:8px}
     .builder-live-search-form{padding:11px}
@@ -559,24 +561,8 @@ window.BICYCLE_BUILDER = <?= json_encode(array(
 ), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
 </script>
 
-<script src="<?= h(url('assets/js/builder.js')) ?>?v=20261126-2"></script>
+<script src="<?= h(url('assets/js/builder.js')) ?>?v=<?= h($builderScriptVersion) ?>"></script>
 <script src="<?= h(url('assets/js/bicycle-model.js')) ?>?v=20261126-5"></script>
 <script src="<?= h(url('assets/js/user-guide.js')) ?>?v=4"></script>
 
-<script>
-(function() {
-    var modeSelect = document.getElementById('searchFilterMode');
-    if (!modeSelect) return;
-
-    modeSelect.addEventListener('change', function() {
-        var buttons = document.querySelectorAll('.builder-filter-tabs [data-filter-mode]');
-        for (var i = 0; i < buttons.length; i++) {
-            if (buttons[i].getAttribute('data-filter-mode') === modeSelect.value) {
-                buttons[i].click();
-                break;
-            }
-        }
-    });
-})();
-</script>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

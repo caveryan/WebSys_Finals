@@ -134,10 +134,7 @@ require __DIR__ . '/includes/header.php';
 .garage-selected-plan strong{display:block;color:#e0f5f8;font-size:12px}
 .garage-selected-plan span{display:block;margin-top:3px;color:#91b8c5;font-size:10px}
 .garage-selection-hint{color:#53d9e8!important;font-size:10px!important;text-align:right}
-.garage-content-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:2px 8px 12px 0;scrollbar-width:thin;scrollbar-color:rgba(83,217,232,.55) rgba(10,43,64,.35)}
-.garage-content-scroll::-webkit-scrollbar{width:7px}
-.garage-content-scroll::-webkit-scrollbar-track{background:rgba(10,43,64,.35);border-radius:10px}
-.garage-content-scroll::-webkit-scrollbar-thumb{background:rgba(83,217,232,.55);border-radius:10px}
+.garage-content-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:2px 8px 12px 0}
 .garage-content-scroll .section-heading{margin-bottom:10px}
 .garage-content-scroll .section-heading h2{font-size:18px;margin:0;color:#d9f2f5}
 .garage-content-scroll .section-heading p{font-size:11px;margin:3px 0;color:#a9cbd6}
@@ -148,7 +145,7 @@ require __DIR__ . '/includes/header.php';
 .garage-bike-icon svg{display:block;width:62px;height:42px;max-width:100%;overflow:visible}
 .garage-bike-info h3{margin:0 0 5px;font-size:16px;color:#e0f5f8}
 .garage-bike-info p{margin:3px 0;color:#a9cbd6;font-size:11px}
-.garage-button{display:inline-flex;align-items:center;justify-content:center;border:1px solid rgba(120,205,220,.27);border-radius:8px;padding:9px 13px;background:rgba(35,101,122,.4);color:#c8edf1;text-decoration:none;font-size:11px;font-weight:700;cursor:pointer;transition:.2s}
+.garage-button{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:7px 11px;border:1px solid rgba(120,205,220,.27);border-radius:8px;background:rgba(35,101,122,.4);color:#c8edf1;text-decoration:none;font-size:11px;font-weight:700;cursor:pointer;transition:.2s}
 .garage-button:hover{background:rgba(8,185,208,.25);border-color:#08b9d0;color:#e9fbfd}
 .garage-button.danger{color:#ffb9c1;border-color:rgba(220,83,100,.35);background:rgba(220,53,69,.15)}
 .garage-button.danger:hover{background:rgba(185,54,74,.7);color:#ffe9ec}
@@ -193,7 +190,7 @@ require __DIR__ . '/includes/header.php';
 .garage-plan{padding:9px;gap:7px}
 .garage-plan-actions{gap:5px}
 .garage-plan-status{font-size:9px}
-.garage-plan-actions .garage-button{padding:7px 9px;font-size:10px}
+.garage-plan-actions .garage-button{min-height:38px;padding:7px 9px;font-size:10px}
 }
 @media(max-width:480px){
 .garage-header{flex-direction:column}
@@ -204,7 +201,7 @@ require __DIR__ . '/includes/header.php';
 .garage-bike-info h3{font-size:14px}
 .garage-plan{align-items:center}
 .garage-plan-actions{gap:4px}
-.garage-plan-actions .garage-button{padding:6px 7px;font-size:9px}
+.garage-plan-actions .garage-button{min-height:38px;padding:6px 7px;font-size:9px}
 }
 @media(max-width:360px){
 .garage-plan{align-items:flex-end}
@@ -265,7 +262,6 @@ require __DIR__ . '/includes/header.php';
             <div class="section-heading">
                 <div>
                     <h2>My Bicycles</h2>
-                    <p>Your registered bicycles and their associated build plans.</p>
                 </div>
             </div>
 

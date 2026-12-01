@@ -23,6 +23,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let searchParams = null;
     let searchProducts = [];
     let isLoadingMore = false;
+    let searchRequestId = 0;
     function bikeType() {
         return document.querySelector('.bike-type-card.selected')?.dataset.bikeType || initial.bikeType || '';
     }
@@ -88,77 +89,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-    function applyBikeAppearance(type) {
-        const svg = $('interactiveBikeSvg');
-        if (!svg) return;
-        const normalized = String(type || '').toLowerCase();
-        const frame = $('bikeFrameShape');
-        const handlebar = $('bikeHandlebarShape');
-        const fork = $('bikeForkShape');
-        const tires = [$('frontTireShape'), $('rearTireShape')];
-        const rims = [...document.querySelectorAll('.bike-wheel-inner')];
-        const spokes = [...document.querySelectorAll('.bike-spokes path')];
-        const hinge = $('bikeHinge');
-        const suspension = $('bikeSuspension');
-        const styleGroups = {
-            touring: $('styleTouring'),
-            cargo: $('styleCargo'),
-            electric: $('styleElectric'),
-            bmx: $('styleBmx'),
-            track: $('styleTrack')
-        };
-        const settings = {
-            'mountain bike': { frame: 'M155 255 L295 255 L245 143 L155 255 M295 255 L390 120 L545 255 L295 255 M245 143 L390 120', bar: 'M455 89 L610 95', fork: 'M390 120 Q445 185 545 255', radius: 92, tire: 17, shock: true },
-            'road bike': { frame: 'M155 255 L290 255 L242 125 L155 255 M290 255 L390 125 L545 255 L290 255 M242 125 L390 125', bar: 'M455 89 L600 100 Q630 103 623 126 L605 145 L585 133', fork: 'M390 125 L545 255', radius: 87, tire: 7 },
-            'bmx': { frame: 'M155 255 L300 255 L255 160 L155 255 M300 255 L395 160 L545 255 L300 255 M255 160 L395 160', bar: 'M455 112 L455 66 L510 66 L525 83 L550 83', fork: 'M395 160 L545 255', radius: 76, tire: 13 },
-            'gravel bike': { frame: 'M155 255 L292 255 L242 130 L155 255 M292 255 L390 130 L545 255 L292 255 M242 130 L390 130', bar: 'M455 91 L600 101 Q630 105 621 128 L604 143 L585 132', fork: 'M390 130 Q450 185 545 255', radius: 89, tire: 13 },
-            'hybrid bike': { frame: 'M155 255 L292 255 L245 139 L155 255 M292 255 L390 139 L545 255 L292 255 M245 139 L390 139', bar: 'M455 91 L610 101', fork: 'M390 139 L545 255', radius: 90, tire: 10 },
-            'touring bike': { frame: 'M155 255 L292 255 L245 136 L155 255 M292 255 L390 136 L545 255 L292 255 M245 136 L390 136', bar: 'M455 89 L600 99 Q626 102 621 124 L604 140 L585 130', fork: 'M390 136 L545 255', radius: 90, tire: 11 },
-            'folding bike': { frame: 'M155 255 L290 255 L255 177 L155 255 M290 255 L385 177 L545 255 L290 255 M255 177 L385 177 M290 255 L330 191', bar: 'M445 133 L445 82 L515 82 L530 98', fork: 'M385 177 L545 255', radius: 67, tire: 9 },
-            'fat bike': { frame: 'M155 255 L292 255 L245 139 L155 255 M292 255 L390 139 L545 255 L292 255 M245 139 L390 139', bar: 'M455 90 L610 99', fork: 'M390 139 L545 255', radius: 91, tire: 24, shock: true },
-            'track / fixed gear': { frame: 'M155 255 L292 255 L240 119 L155 255 M292 255 L390 119 L545 255 L292 255 M240 119 L390 119', bar: 'M455 87 L600 96 Q624 100 618 120 L602 135 L584 126', fork: 'M390 119 L545 255', radius: 88, tire: 7 },
-            'electric bike': { frame: 'M155 255 L292 255 L248 153 L155 255 M292 255 L390 153 L545 255 L292 255 M248 153 L390 153', bar: 'M455 96 L610 106', fork: 'M390 153 L545 255', radius: 90, tire: 13 },
-            'cargo bike': { frame: 'M155 255 L292 255 L245 145 L155 255 M292 255 L390 145 L545 255 L292 255 M245 145 L390 145 M390 145 L505 145', bar: 'M455 96 L610 106', fork: 'M390 145 L545 255', radius: 89, tire: 13 },
-            'custom build': { frame: 'M155 255 L292 255 L235 126 L155 255 M292 255 L390 120 L545 255 L292 255 M235 126 L390 120', bar: 'M455 86 L610 96', fork: 'M390 120 L545 255', radius: 89, tire: 11 }
-        };
-        const shape = settings[normalized] || settings['custom build'];
-        if (frame) frame.setAttribute('d', shape.frame);
-        if (handlebar) handlebar.setAttribute('d', shape.bar);
-        if (fork) fork.setAttribute('d', shape.fork);
-        tires.forEach(tire => {
-            if (!tire) return;
-            tire.setAttribute('r', String(shape.radius));
-            tire.style.strokeWidth = `${shape.tire}px`;
-        });
-        const rimRadius = Math.max(43, shape.radius - Math.max(7, shape.tire / 2 + 4));
-        rims.forEach(rim => rim.setAttribute('r', String(rimRadius)));
-        if (spokes.length >= 2) {
-            const rear = { x: 155, y: 255 };
-            const front = { x: 545, y: 255 };
-            const r = rimRadius;
-            spokes[0].setAttribute('d', `M${rear.x} ${rear.y-r} V${rear.y+r} M${rear.x-r} ${rear.y} H${rear.x+r} M${rear.x-r*.7} ${rear.y-r*.7} L${rear.x+r*.7} ${rear.y+r*.7} M${rear.x-r*.7} ${rear.y+r*.7} L${rear.x+r*.7} ${rear.y-r*.7}`);
-            spokes[1].setAttribute('d', `M${front.x} ${front.y-r} V${front.y+r} M${front.x-r} ${front.y} H${front.x+r} M${front.x-r*.7} ${front.y-r*.7} L${front.x+r*.7} ${front.y+r*.7} M${front.x-r*.7} ${front.y+r*.7} L${front.x+r*.7} ${front.y-r*.7}`);
-        }
-        if (hinge) {
-            hinge.style.display = normalized === 'folding bike' ? 'block' : 'none';
-            hinge.setAttribute('cx', '322');
-            hinge.setAttribute('cy', '205');
-        }
-        if (suspension) {
-            suspension.style.display = shape.shock ? 'block' : 'none';
-            suspension.setAttribute('d', normalized === 'mountain bike' || normalized === 'fat bike' ? 'M405 142 L525 245' : 'M405 155 L525 245');
-        }
-        Object.keys(styleGroups).forEach(key => {
-            if (styleGroups[key]) styleGroups[key].style.display = 'none';
-        });
-        if (normalized === 'touring bike' && styleGroups.touring) styleGroups.touring.style.display = 'block';
-        if (normalized === 'cargo bike' && styleGroups.cargo) styleGroups.cargo.style.display = 'block';
-        if (normalized === 'electric bike' && styleGroups.electric) styleGroups.electric.style.display = 'block';
-        if (normalized === 'bmx' && styleGroups.bmx) styleGroups.bmx.style.display = 'block';
-        if (normalized === 'track / fixed gear' && styleGroups.track) styleGroups.track.style.display = 'block';
-        svg.dataset.bikeType = type;
-        svg.setAttribute('aria-label', `${type} 2D bicycle model`);
-    }
     function setBikeType(type) {
         document.querySelectorAll('.bike-type-card').forEach(card => {
             card.classList.toggle('selected', card.dataset.bikeType === type);
@@ -175,7 +105,6 @@ document.addEventListener('DOMContentLoaded', () => {
         document.querySelectorAll('.component-button, .bike-part-marker, .bike-component-drawing, .interactive-bike-svg > g[data-component]').forEach(element => {
             element.hidden = !allowed.has(element.dataset.component);
         });
-        applyBikeAppearance(type);
         updateSummary();
         saveDraftLocally();
     }
@@ -380,6 +309,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     function setFilterMode(mode) {
         filterMode = mode;
+        const modeSelect = $('searchFilterMode');
+        if (modeSelect && modeSelect.value !== mode) modeSelect.value = mode;
         document.querySelectorAll('[data-filter-mode]').forEach(button => {
             button.classList.toggle('active', button.dataset.filterMode === mode);
         });
@@ -388,6 +319,14 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     function selectComponent(key) {
         if (!components[key] || !allowedComponents().includes(key)) return;
+        searchRequestId += 1;
+        isLoadingMore = false;
+        const searchButton = $('builderSearchForm').querySelector('button[type="submit"]');
+        searchButton.disabled = false;
+        searchButton.removeAttribute('aria-busy');
+        const loadMoreButton = $('loadMoreResults');
+        loadMoreButton.disabled = false;
+        loadMoreButton.textContent = 'Load More Results';
         activeComponent = key;
         pendingProduct = null;
         compatibilityResult = null;
@@ -507,7 +446,7 @@ document.addEventListener('DOMContentLoaded', () => {
         $('builderResultsToolbar').hidden = searchProducts.length === 0;
     }
     async function searchMarketplace(append = false) {
-        if (!activeComponent || isLoadingMore) return;
+        if (!activeComponent || (append && isLoadingMore)) return;
         const extra = $('productKeyword').value.trim();
         const brand = filterMode === 'brand' ? $('productBrand').value.trim() : '';
         const maxBudget = filterMode === 'budget' ? readBudget() : '';
@@ -515,7 +454,9 @@ document.addEventListener('DOMContentLoaded', () => {
             $('builderMessage').textContent = 'Enter a valid custom maximum price.';
             return;
         }
+        const requestId = ++searchRequestId;
         if (!append) {
+            isLoadingMore = false;
             const query = ['bicycle', bikeType(), components[activeComponent], extra, brand].filter(Boolean).join(' ');
             searchParams = new URLSearchParams({ q: query });
             if (brand) searchParams.set('brand', brand);
@@ -534,7 +475,7 @@ document.addEventListener('DOMContentLoaded', () => {
             loadMoreButton.textContent = 'Loading...';
         } else {
             searchButton.disabled = true;
-            searchButton.textContent = 'Searching...';
+            searchButton.setAttribute('aria-busy', 'true');
             $('builderMessage').textContent = 'Searching marketplace listings...';
             $('builderResultsToolbar').hidden = true;
         }
@@ -543,6 +484,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 headers: { Accept: 'application/json' }
             });
             const data = await response.json();
+            if (requestId !== searchRequestId) return;
             if (!response.ok || !data.success) {
                 throw new Error(data.message || 'Marketplace search failed.');
             }
@@ -584,15 +526,19 @@ document.addEventListener('DOMContentLoaded', () => {
                 loadMoreButton.hidden = products.length === 0;
             }
         } catch (error) {
-            console.error(error);
-            $('builderMessage').textContent = error.message || 'Unable to connect to the marketplace.';
-            if (!append) loadMoreButton.hidden = true;
+            if (requestId === searchRequestId) {
+                console.error(error);
+                $('builderMessage').textContent = error.message || 'Unable to connect to the marketplace.';
+                if (!append) loadMoreButton.hidden = true;
+            }
         } finally {
-            searchButton.disabled = false;
-            searchButton.textContent = 'Search Marketplace Listings';
-            isLoadingMore = false;
-            loadMoreButton.disabled = false;
-            loadMoreButton.textContent = 'Load More Results';
+            if (requestId === searchRequestId) {
+                searchButton.disabled = false;
+                searchButton.removeAttribute('aria-busy');
+                isLoadingMore = false;
+                loadMoreButton.disabled = false;
+                loadMoreButton.textContent = 'Load More Results';
+            }
         }
     }
     function chooseProduct(product) {
@@ -811,6 +757,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('[data-filter-mode]').forEach(button => {
         button.addEventListener('click', () => setFilterMode(button.dataset.filterMode));
     });
+    $('searchFilterMode').addEventListener('change', event => setFilterMode(event.target.value));
     $('budgetPreset').addEventListener('change', () => {
         const custom = $('budgetPreset').value === 'custom';
         $('customBudget').hidden = !custom;

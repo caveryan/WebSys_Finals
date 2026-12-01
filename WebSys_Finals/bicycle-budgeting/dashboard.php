@@ -19,6 +19,10 @@ $stmt = $pdo->prepare("SELECT COALESCE(SUM(amount),0) FROM savings_records WHERE
 $stmt->execute(array($userId));
 $totalSavings = (float)$stmt->fetchColumn();
 
+$stmt = $pdo->prepare("SELECT COALESCE(SUM(amount),0) FROM actual_expenses WHERE user_id=?");
+$stmt->execute(array($userId));
+$totalActualExpenses = (float)$stmt->fetchColumn();
+
 $stmt = $pdo->prepare("SELECT COUNT(*) FROM bicycles WHERE user_id=?");
 $stmt->execute(array($userId));
 $totalBicycles = (int)$stmt->fetchColumn();
@@ -34,7 +38,8 @@ $stmt = $pdo->prepare(
         bp.bicycle_type,bp.bicycle_brand,bp.bicycle_model,
         COALESCE(parts.selected_parts,0) AS selected_parts,
         COALESCE(parts.parts_total,0) AS parts_total,
-        COALESCE(savings.savings_total,0) AS savings_total
+        COALESCE(savings.savings_total,0) AS savings_total,
+        COALESCE(expenses.expenses_total,0) AS expenses_total
      FROM projects p
      LEFT JOIN (
         SELECT project_id,MAX(NULLIF(build_name,'')) AS build_name,MAX(bicycle_type) AS bicycle_type,MAX(bicycle_brand) AS bicycle_brand,MAX(bicycle_model) AS bicycle_model
@@ -48,10 +53,14 @@ $stmt = $pdo->prepare(
         SELECT project_id,COALESCE(SUM(amount),0) AS savings_total
         FROM savings_records WHERE user_id=? GROUP BY project_id
      ) savings ON savings.project_id=p.project_id
+     LEFT JOIN (
+        SELECT project_id,COALESCE(SUM(amount),0) AS expenses_total
+        FROM actual_expenses WHERE user_id=? AND project_id IS NOT NULL GROUP BY project_id
+     ) expenses ON expenses.project_id=p.project_id
      WHERE p.user_id=?
      ORDER BY p.created_at DESC,p.project_id DESC"
 );
-$stmt->execute(array($userId,$userId));
+$stmt->execute(array($userId,$userId,$userId));
 $plans = $stmt->fetchAll();
 
 $plansByBicycle = array();
@@ -97,15 +106,20 @@ require __DIR__ . '/includes/header.php';
 .dashboard-overview .overview-number{font-size:17px;margin:6px 0;overflow-wrap:anywhere;line-height:1.3}
 .dashboard-overview .overview-card p{font-size:9px;margin:4px 0;line-height:1.4}
 .dashboard-overview .overview-card a{font-size:10px}
+.dashboard-expense-summary{margin-top:7px;padding-top:7px;border-top:1px solid rgba(120,205,220,.18)}
+.dashboard-expense-summary-top{display:flex;justify-content:space-between;align-items:center;gap:7px}
+.dashboard-expense-summary-details{min-width:0}
+.dashboard-expense-summary-label{display:block;color:#a9cbd6;font-size:9px;line-height:1.4}
+.dashboard-expense-summary-amount{display:block;color:#53d9e8;font-size:13px;font-weight:800;margin-top:2px;overflow-wrap:anywhere}
+.dashboard-expense-summary-top a{flex-shrink:0;color:#53d9e8;font-size:9px;font-weight:700;text-decoration:none;white-space:nowrap}
+.dashboard-expense-summary-top a:hover{color:#a5e5e9}
+.dashboard-expense-summary small{display:block;margin-top:4px;color:#91b8c5;font-size:9px;line-height:1.4}
 .dashboard-projects{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden}
 .dashboard-projects>.section-heading{margin-bottom:10px;flex-shrink:0}
 .dashboard-projects>.section-heading h2{font-size:18px;margin:0;color:#d9f2f5}
 .dashboard-projects>.section-heading p{font-size:11px;margin:3px 0;color:#a9cbd6}
 .dashboard-projects>.section-heading>a{font-size:11px;color:#53d9e8}
-.dashboard-garage-list{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:2px 7px 10px 0;scrollbar-width:thin;scrollbar-color:rgba(83,217,232,.55) rgba(10,43,64,.35)}
-.dashboard-garage-list::-webkit-scrollbar{width:7px}
-.dashboard-garage-list::-webkit-scrollbar-track{background:rgba(10,43,64,.35);border-radius:10px}
-.dashboard-garage-list::-webkit-scrollbar-thumb{background:rgba(83,217,232,.55);border-radius:10px}
+.dashboard-garage-list{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:2px 7px 10px 0}
 .dashboard-garage-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,270px);align-items:center;gap:18px;background:rgba(22,68,93,.7);border:1px solid rgba(120,205,220,.25);border-radius:12px;padding:13px;margin-bottom:9px;box-shadow:0 7px 20px rgba(0,15,30,.2);backdrop-filter:blur(15px);-webkit-backdrop-filter:blur(15px);transition:background .2s,border-color .2s}
 .dashboard-garage-card:hover{background:rgba(29,83,106,.76);border-color:rgba(8,197,216,.4)}
 .dashboard-garage-bike{display:flex;align-items:center;gap:13px;min-width:0}
@@ -182,6 +196,7 @@ require __DIR__ . '/includes/header.php';
 .dashboard-garage-bike .project-bike-icon{width:45px;height:45px;min-width:45px;font-size:25px}
 .dashboard-garage-plan{gap:7px}
 .dashboard-garage-plan-cost strong{font-size:14px}
+.dashboard-expense-summary-amount{font-size:12px}
 }
 @media(max-width:350px){
 .app-main .dashboard-page .dashboard-stats{grid-template-columns:1fr}
@@ -230,16 +245,30 @@ require __DIR__ . '/includes/header.php';
             <p id="dashboardRemainingNote">Remaining budget across all plans</p>
             <a href="<?= h(url('bicycles.php')) ?>">View My Garage →</a>
         </article>
+
         <article class="overview-card dashboard-dynamic-stat" data-stat-card>
             <h3 id="dashboardSavingsGoalLabel">Remaining Savings Goal</h3>
             <div class="overview-number" id="dashboardSavingsGoalValue"><?= money($remainingSavings) ?></div>
             <p id="dashboardSavingsGoalNote">Combined budget less recorded savings</p>
             <a href="<?= h(url('savings.php')) ?>">Track Savings →</a>
         </article>
+
         <article class="overview-card dashboard-dynamic-stat" data-stat-card>
             <h3 id="dashboardPartsLabel">Total Selected Components</h3>
             <div class="overview-number" id="dashboardPartsValue"><?= number_format($totalSelectedParts) ?></div>
             <p id="dashboardPartsNote">Components across all plans</p>
+
+            <div class="dashboard-expense-summary">
+                <div class="dashboard-expense-summary-top">
+                    <div class="dashboard-expense-summary-details">
+                        <span class="dashboard-expense-summary-label" id="dashboardActualExpenseLabel">Total Actual Expenses</span>
+                        <strong class="dashboard-expense-summary-amount" id="dashboardActualExpenseValue"><?= money($totalActualExpenses) ?></strong>
+                    </div>
+                    <a href="<?= h(url('expenses.php')) ?>">View Expenses →</a>
+                </div>
+                <small id="dashboardExpenseBalance">Budget after actual expenses: <?= money($totalBudget - $totalActualExpenses) ?></small>
+            </div>
+
             <a href="<?= h(url('bicycles.php')) ?>">View Garage →</a>
         </article>
     </section>
@@ -288,9 +317,10 @@ require __DIR__ . '/includes/header.php';
                                         data-plan-budget="<?= h(number_format((float)$plan['budget_amount'],2,'.','')) ?>"
                                         data-plan-parts="<?= (int)$plan['selected_parts'] ?>"
                                         data-plan-cost="<?= h(number_format((float)$plan['parts_total'],2,'.','')) ?>"
-                                        data-plan-savings="<?= h(number_format((float)$plan['savings_total'],2,'.','')) ?>">
+                                        data-plan-savings="<?= h(number_format((float)$plan['savings_total'],2,'.','')) ?>"
+                                        data-plan-expenses="<?= h(number_format((float)$plan['expenses_total'],2,'.','')) ?>">
                                         <div class="dashboard-garage-plan-cost">
-                                            <span>Estimated Build Cost</span>
+                                            <span>Estimated Selected Parts Cost</span>
                                             <strong><?= money($plan['parts_total']) ?></strong>
                                         </div>
                                         <div class="dashboard-garage-plan-actions">
@@ -321,9 +351,10 @@ require __DIR__ . '/includes/header.php';
                                 data-plan-budget="<?= h(number_format((float)$plan['budget_amount'],2,'.','')) ?>"
                                 data-plan-parts="<?= (int)$plan['selected_parts'] ?>"
                                 data-plan-cost="<?= h(number_format((float)$plan['parts_total'],2,'.','')) ?>"
-                                data-plan-savings="<?= h(number_format((float)$plan['savings_total'],2,'.','')) ?>">
+                                data-plan-savings="<?= h(number_format((float)$plan['savings_total'],2,'.','')) ?>"
+                                data-plan-expenses="<?= h(number_format((float)$plan['expenses_total'],2,'.','')) ?>">
                                 <div class="dashboard-garage-plan-cost">
-                                    <span><?= h($plan['build_name']) ?> · Estimated Build Cost</span>
+                                    <span><?= h($plan['build_name']) ?> · Estimated Selected Parts Cost</span>
                                     <strong><?= money($plan['parts_total']) ?></strong>
                                 </div>
                                 <div class="dashboard-garage-plan-actions">
@@ -351,6 +382,10 @@ require __DIR__ . '/includes/header.php';
     var remainingValue=document.getElementById('dashboardRemainingValue');
     var savingsGoalValue=document.getElementById('dashboardSavingsGoalValue');
 
+    var actualExpenseValue=document.getElementById('dashboardActualExpenseValue');
+    var actualExpenseLabel=document.getElementById('dashboardActualExpenseLabel');
+    var expenseBalance=document.getElementById('dashboardExpenseBalance');
+
     var budgetNote=document.getElementById('dashboardBudgetNote');
     var bicyclesNote=document.getElementById('dashboardBicyclesNote');
     var partsNote=document.getElementById('dashboardPartsNote');
@@ -372,7 +407,8 @@ require __DIR__ . '/includes/header.php';
         bicycles:<?= json_encode($totalBicycles) ?>,
         parts:<?= json_encode($totalSelectedParts) ?>,
         cost:<?= json_encode($plannedCost) ?>,
-        savings:<?= json_encode($totalSavings) ?>
+        savings:<?= json_encode($totalSavings) ?>,
+        actualExpenses:<?= json_encode($totalActualExpenses) ?>
     };
 
     function money(amount){
@@ -398,6 +434,12 @@ require __DIR__ . '/includes/header.php';
         savingsNote.textContent=notes.savings;
         remainingNote.textContent=notes.remaining;
         savingsGoalNote.textContent=notes.savingsGoal;
+    }
+
+    function updateExpenseSummary(expenses,budget,isIndividual){
+        actualExpenseValue.textContent=money(expenses);
+        actualExpenseLabel.textContent=isIndividual?'Actual Expenses for This Plan':'Total Actual Expenses';
+        expenseBalance.textContent=(isIndividual?'This plan budget after actual expenses: ':'All build budgets after actual expenses: ')+money(budget-expenses);
     }
 
     function showAllPlans(){
@@ -436,6 +478,8 @@ require __DIR__ . '/includes/header.php';
             remaining:'Remaining budget across all plans',
             savingsGoal:'Combined budget less recorded savings'
         });
+
+        updateExpenseSummary(allPlans.actualExpenses,allPlans.budget,false);
     }
 
     function selectPlan(plan){
@@ -445,6 +489,7 @@ require __DIR__ . '/includes/header.php';
         var parts=parseInt(plan.getAttribute('data-plan-parts'),10)||0;
         var cost=parseFloat(plan.getAttribute('data-plan-cost'))||0;
         var savings=parseFloat(plan.getAttribute('data-plan-savings'))||0;
+        var expenses=parseFloat(plan.getAttribute('data-plan-expenses'))||0;
         var remaining=budget-cost;
         var savingsGoal=Math.max(0,budget-savings);
 
@@ -484,6 +529,8 @@ require __DIR__ . '/includes/header.php';
             remaining:budget>0?(remaining>=0?'Available build budget':'Over the planned build budget'):'No target budget assigned',
             savingsGoal:budget>0?'This plan budget less its own savings':'No savings goal assigned'
         });
+
+        updateExpenseSummary(expenses,budget,true);
     }
 
     function togglePlan(plan){

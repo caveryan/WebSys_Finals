@@ -56,6 +56,27 @@ CREATE TABLE IF NOT EXISTS builder_plans (
     CONSTRAINT fk_builder_plans_project FOREIGN KEY (project_id) REFERENCES projects(project_id) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS marketplace_saved_items (
+    saved_item_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    project_id INT NULL,
+    item_type ENUM('wishlist','favorite') NOT NULL,
+    product_key CHAR(64) NOT NULL,
+    product_title TEXT NOT NULL,
+    brand VARCHAR(150) NULL,
+    seller_name VARCHAR(255) NULL,
+    price DECIMAL(12,2) NULL,
+    image_url TEXT NULL,
+    product_url TEXT NULL,
+    source VARCHAR(40) NOT NULL DEFAULT 'lazada',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_marketplace_saved_lookup (user_id, project_id, item_type, product_key),
+    KEY idx_marketplace_saved_user_created (user_id, created_at),
+    KEY idx_marketplace_saved_project (project_id),
+    CONSTRAINT fk_marketplace_saved_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_marketplace_saved_project FOREIGN KEY (project_id) REFERENCES projects(project_id) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS project_build_parts (
     build_part_id INT AUTO_INCREMENT PRIMARY KEY,
     project_id INT NOT NULL,

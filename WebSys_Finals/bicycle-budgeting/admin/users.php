@@ -1,0 +1,280 @@
+
+<?php
+require_once __DIR__ . '/../includes/functions.php';
+require_admin();
+
+$pdo = require __DIR__ . '/../config/database.php';
+
+$pageTitle = 'User Management';
+$errors = array();
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $token = isset($_POST['csrf_token']) ? $_POST['csrf_token'] : '';
+
+    if (!verify_csrf_token($token)) {
+        $errors[] = 'Invalid security token. Please refresh the page.';
+    } else {
+        $action = isset($_POST['action']) ? $_POST['action'] : '';
+        $userId = isset($_POST['user_id']) ? (int)$_POST['user_id'] : 0;
+
+        if ($action === 'disable' || $action === 'enable' || $action === 'delete') {
+            if ($userId <= 0) {
+                $errors[] = 'Invalid user account.';
+            } elseif ($userId === current_user_id()) {
+                $errors[] = 'You cannot disable or delete your own administrator account.';
+            } else {
+                try {
+                    $pdo->beginTransaction();
+
+                    $stmt = $pdo->prepare("SELECT user_id, role, is_active FROM users WHERE user_id = ? FOR UPDATE");
+                    $stmt->execute(array($userId));
+                    $target = $stmt->fetch();
+
+                    if (!$target) {
+                        $pdo->rollBack();
+                        $errors[] = 'User account not found.';
+                    } elseif ($action === 'disable' && (int)$target['is_active'] === 0) {
+                        $pdo->rollBack();
+                        $errors[] = 'This account is already disabled.';
+                    } elseif ($action === 'enable' && (int)$target['is_active'] === 1) {
+                        $pdo->rollBack();
+                        $errors[] = 'This account is already active.';
+                    } else {
+                        $stmt = $pdo->query("
+                            SELECT COUNT(*)
+                            FROM users
+                            WHERE role = 'admin' AND is_active = 1
+                        ");
+                        $activeAdmins = (int)$stmt->fetchColumn();
+
+                        if (
+                            ($action === 'disable' || $action === 'delete') &&
+                            $target['role'] === 'admin' &&
+                            $activeAdmins <= 1
+                        ) {
+                            $pdo->rollBack();
+                            $errors[] = 'You cannot disable or delete the last active administrator.';
+                        } else {
+                            if ($action === 'disable') {
+                                $stmt = $pdo->prepare("UPDATE users SET is_active = 0 WHERE user_id = ?");
+                                $stmt->execute(array($userId));
+                                $successMessage = 'User account disabled successfully.';
+                            } elseif ($action === 'enable') {
+                                $stmt = $pdo->prepare("UPDATE users SET is_active = 1 WHERE user_id = ?");
+                                $stmt->execute(array($userId));
+                                $successMessage = 'User account enabled successfully.';
+                            } else {
+                                $stmt = $pdo->prepare("DELETE FROM users WHERE user_id = ?");
+                                $stmt->execute(array($userId));
+                                $successMessage = 'User account deleted successfully.';
+                            }
+
+                            $pdo->commit();
+
+                            set_flash('success', $successMessage);
+                            redirect('admin/users.php');
+                        }
+                    }
+                } catch (PDOException $e) {
+                    if ($pdo->inTransaction()) {
+                        $pdo->rollBack();
+                    }
+
+                    if ($action === 'delete') {
+                        $errors[] = 'Unable to delete this account. It may be connected to existing records.';
+                    } else {
+                        $errors[] = 'Unable to update the account status.';
+                    }
+                }
+            }
+        }
+    }
+}
+
+$search = trim(isset($_GET['search']) ? $_GET['search'] : '');
+
+$sql = "
+    SELECT user_id, first_name, last_name, full_name, email,
+           role, is_active, created_at
+    FROM users
+";
+
+$params = array();
+
+if ($search !== '') {
+    $sql .= " WHERE full_name LIKE ? OR email LIKE ? OR first_name LIKE ? OR last_name LIKE ?";
+    $term = '%' . $search . '%';
+    $params = array($term, $term, $term, $term);
+}
+
+$sql .= " ORDER BY created_at DESC";
+
+$stmt = $pdo->prepare($sql);
+$stmt->execute($params);
+$users = $stmt->fetchAll();
+
+$stmt = $pdo->query("SELECT COUNT(*) FROM users");
+$totalUsers = (int)$stmt->fetchColumn();
+
+$stmt = $pdo->query("SELECT COUNT(*) FROM users WHERE role = 'admin'");
+$totalAdmins = (int)$stmt->fetchColumn();
+
+$stmt = $pdo->query("SELECT COUNT(*) FROM users WHERE role = 'user'");
+$totalRegularUsers = (int)$stmt->fetchColumn();
+
+$stmt = $pdo->query("SELECT COUNT(*) FROM users WHERE is_active = 1");
+$activeUsers = (int)$stmt->fetchColumn();
+
+$stmt = $pdo->query("SELECT COUNT(*) FROM users WHERE is_active = 0");
+$disabledUsers = (int)$stmt->fetchColumn();
+
+require __DIR__ . '/../includes/header.php';
+?>
+
+<div class="page-header">
+    <div>
+        <h1>User Management</h1>
+        <p>Manage registered accounts and control user access.</p>
+    </div>
+</div>
+
+<?php foreach ($errors as $error): ?>
+    <div class="alert error"><?= h($error) ?></div>
+<?php endforeach; ?>
+
+<div class="dashboard-stats">
+    <div class="stat-card">
+        <span>Total Users</span>
+        <strong><?= number_format($totalUsers) ?></strong>
+    </div>
+    <div class="stat-card">
+        <span>Administrators</span>
+        <strong><?= number_format($totalAdmins) ?></strong>
+    </div>
+    <div class="stat-card">
+        <span>Regular Users</span>
+        <strong><?= number_format($totalRegularUsers) ?></strong>
+    </div>
+    <div class="stat-card">
+        <span>Active Accounts</span>
+        <strong><?= number_format($activeUsers) ?></strong>
+    </div>
+    <div class="stat-card">
+        <span>Disabled Accounts</span>
+        <strong><?= number_format($disabledUsers) ?></strong>
+    </div>
+</div>
+
+<section class="panel">
+    <div class="panel-header">
+        <h2>Registered Accounts</h2>
+    </div>
+
+    <form method="get" class="search-form">
+        <input type="search" name="search" value="<?= h($search) ?>" placeholder="Search name or email">
+        <button type="submit" class="btn btn-primary">Search</button>
+
+        <?php if ($search !== ''): ?>
+            <a href="<?= h(url('admin/users.php')) ?>" class="btn btn-secondary">Clear</a>
+        <?php endif; ?>
+    </form>
+
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Account</th>
+                    <th>Email</th>
+                    <th>Role</th>
+                    <th>Account Status</th>
+                    <th>Joined</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php if (empty($users)): ?>
+                    <tr>
+                        <td colspan="6">No accounts found.</td>
+                    </tr>
+                <?php else: ?>
+                    <?php foreach ($users as $user): ?>
+                        <?php
+                        $isCurrentUser = (int)$user['user_id'] === current_user_id();
+                        $isActive = (int)$user['is_active'] === 1;
+                        ?>
+                        <tr>
+                            <td>
+                                <strong><?= h($user['full_name']) ?></strong>
+                                <small>#<?= (int)$user['user_id'] ?></small>
+                            </td>
+
+                            <td><?= h($user['email']) ?></td>
+
+                            <td>
+                                <span class="status-badge">
+                                    <?= h(ucfirst($user['role'])) ?>
+                                </span>
+                            </td>
+
+                            <td>
+                                <?php if ($isActive): ?>
+                                    <span class="status-badge">Active</span>
+                                <?php else: ?>
+                                    <span class="status-badge">Disabled</span>
+                                <?php endif; ?>
+                            </td>
+
+                            <td>
+                                <?= !empty($user['created_at']) ? h(date('M d, Y', strtotime($user['created_at']))) : '—' ?>
+                            </td>
+
+                            <td>
+                                <?php if ($isCurrentUser): ?>
+                                    <span>Current Account</span>
+                                <?php else: ?>
+                                    <div class="user-actions" style="display:flex;gap:6px;flex-wrap:wrap;">
+
+                                        <?php if ($isActive): ?>
+                                            <form method="post" onsubmit="return confirm('Are you sure you want to disable this account? The user will no longer be able to access the system.');">
+                                                <input type="hidden" name="csrf_token" value="<?= h(csrf_token()) ?>">
+                                                <input type="hidden" name="action" value="disable">
+                                                <input type="hidden" name="user_id" value="<?= (int)$user['user_id'] ?>">
+
+                                                <button type="submit" class="btn btn-secondary">
+                                                    Disable
+                                                </button>
+                                            </form>
+                                        <?php else: ?>
+                                            <form method="post" onsubmit="return confirm('Do you want to enable this account again?');">
+                                                <input type="hidden" name="csrf_token" value="<?= h(csrf_token()) ?>">
+                                                <input type="hidden" name="action" value="enable">
+                                                <input type="hidden" name="user_id" value="<?= (int)$user['user_id'] ?>">
+
+                                                <button type="submit" class="btn btn-primary">
+                                                    Enable
+                                                </button>
+                                            </form>
+                                        <?php endif; ?>
+
+                                        <form method="post" onsubmit="return confirm('Are you sure you want to permanently delete this account? This action cannot be undone.');">
+                                            <input type="hidden" name="csrf_token" value="<?= h(csrf_token()) ?>">
+                                            <input type="hidden" name="action" value="delete">
+                                            <input type="hidden" name="user_id" value="<?= (int)$user['user_id'] ?>">
+
+                                            <button type="submit" class="btn btn-danger">
+                                                Delete
+                                            </button>
+                                        </form>
+
+                                    </div>
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<?php require __DIR__ . '/../includes/footer.php'; ?>

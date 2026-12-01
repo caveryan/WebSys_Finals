@@ -22,25 +22,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!filter_var($email, FILTER_VALIDATE_EMAIL) || $password === '') {
             $error = 'The email or password is incorrect.';
         } else {
-            $stmt = $pdo->prepare('SELECT user_id, full_name, email, password_hash, role, profile_picture FROM users WHERE email = ? LIMIT 1');
+            $stmt = $pdo->prepare('SELECT user_id, full_name, email, password_hash, role, profile_picture, is_active FROM users WHERE email = ? LIMIT 1');
             $stmt->execute(array($email));
             $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
             if ($user && password_verify($password, $user['password_hash'])) {
-                if (password_needs_rehash($user['password_hash'], PASSWORD_DEFAULT)) {
-                    $newPasswordHash = password_hash($password, PASSWORD_DEFAULT);
-                    $update = $pdo->prepare('UPDATE users SET password_hash = ? WHERE user_id = ?');
-                    $update->execute(array($newPasswordHash, $user['user_id']));
+                if ((int)$user['is_active'] !== 1) {
+                    $error = 'Your account has been disabled. Please contact the administrator.';
+                } else {
+                    if (password_needs_rehash($user['password_hash'], PASSWORD_DEFAULT)) {
+                        $newPasswordHash = password_hash($password, PASSWORD_DEFAULT);
+                        $update = $pdo->prepare('UPDATE users SET password_hash = ? WHERE user_id = ?');
+                        $update->execute(array($newPasswordHash, $user['user_id']));
+                    }
+
+                    session_regenerate_id(true);
+                    $_SESSION['user_id'] = (int)$user['user_id'];
+                    $_SESSION['user_name'] = $user['full_name'];
+                    $_SESSION['user_email'] = $user['email'];
+                    $_SESSION['user_role'] = $user['role'];
+                    $_SESSION['user_profile_picture'] = $user['profile_picture'];
+
+                    redirect('dashboard.php');
                 }
-
-                session_regenerate_id(true);
-                $_SESSION['user_id'] = (int)$user['user_id'];
-                $_SESSION['user_name'] = $user['full_name'];
-                $_SESSION['user_email'] = $user['email'];
-                $_SESSION['user_role'] = $user['role'];
-                $_SESSION['user_profile_picture'] = $user['profile_picture'];
-
-                redirect('dashboard.php');
             } else {
                 $error = 'The email or password is incorrect.';
             }
@@ -70,9 +74,9 @@ body.login-screen{background:#071c30}
 .login-card-heading p{font-size:13px;margin:5px 0 17px}
 .login-card-icon{width:42px;height:42px}
 .login-input-group{margin-bottom:15px}
-.login-input-wrap{min-height:48px}
+.login-input-wrap{height:42px;min-height:42px}
 .login-input-wrap input{font-size:14px}
-.login-submit,.login-register-button{min-height:48px;font-size:13px}
+.login-submit,.login-register-button{height:42px;min-height:42px;font-size:13px}
 .login-security-note{margin-top:16px;font-size:11px}
 .login-copyright{display:none!important}
 .login-main>.alert{display:block;position:absolute;z-index:10;top:8px;left:50%;transform:translateX(-50%);width:min(90%,500px);margin:0}
@@ -91,8 +95,8 @@ body.login-screen{background:#071c30}
 .login-card-heading p{font-size:12px;margin-bottom:14px}
 .login-card-icon{width:38px;height:38px}
 .login-input-group{margin-bottom:13px}
-.login-input-wrap{min-height:46px}
-.login-submit,.login-register-button{min-height:46px}
+.login-input-wrap{height:42px;min-height:42px}
+.login-submit,.login-register-button{height:42px;min-height:42px}
 .login-security-note{margin-top:13px}
 }
 @media(max-height:650px){
@@ -105,8 +109,8 @@ body.login-screen{background:#071c30}
 .login-card-heading p{margin-bottom:10px}
 .login-card-icon{width:32px;height:32px}
 .login-input-group{margin-bottom:9px}
-.login-input-wrap{min-height:42px}
-.login-submit,.login-register-button{min-height:42px}
+.login-input-wrap{height:42px;min-height:42px}
+.login-submit,.login-register-button{height:42px;min-height:42px}
 .login-security-note{margin-top:9px}
 }
 @media(max-width:900px) and (max-height:560px){
@@ -115,8 +119,8 @@ body.login-screen{background:#071c30}
 .login-card-heading p{margin:3px 0 8px}
 .login-card-icon{display:none}
 .login-input-group{margin-bottom:7px}
-.login-input-wrap{min-height:38px}
-.login-submit,.login-register-button{min-height:38px}
+.login-input-wrap{height:42px;min-height:42px}
+.login-submit,.login-register-button{height:42px;min-height:42px}
 .login-security-note{margin-top:7px}
 .login-card-divider{margin:9px 0}
 }
@@ -204,11 +208,14 @@ body.login-screen{background:#071c30}
                     <h2>Welcome Back!</h2>
                     <p>Log in to continue your cycling journey.</p>
                 </div>
+
                 <?php if ($error): ?>
                     <div class="alert error"><?= h($error) ?></div>
                 <?php endif; ?>
+
                 <form method="post" autocomplete="on">
                     <input type="hidden" name="csrf_token" value="<?= h(csrf_token()) ?>">
+
                     <div class="login-input-group">
                         <label for="email">Email Address</label>
                         <div class="login-input-wrap">
@@ -219,6 +226,7 @@ body.login-screen{background:#071c30}
                             <input id="email" type="email" name="email" placeholder="Enter your email address" autocomplete="username" required value="<?= h(isset($_POST['email']) ? $_POST['email'] : '') ?>">
                         </div>
                     </div>
+
                     <div class="login-input-group">
                         <label for="password">Password</label>
                         <div class="login-input-wrap">
@@ -235,6 +243,7 @@ body.login-screen{background:#071c30}
                             </button>
                         </div>
                     </div>
+
                     <button type="submit" class="login-submit">
                         <span>Log In to Your Account</span>
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -242,13 +251,16 @@ body.login-screen{background:#071c30}
                         </svg>
                     </button>
                 </form>
+
                 <div class="login-card-divider"><span>NEW TO THE SYSTEM?</span></div>
+
                 <a class="login-register-button" href="<?= h(url('register.php')) ?>">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M12 5v14M5 12h14"/>
                     </svg>
                     Create Your Account
                 </a>
+
                 <div class="login-security-note">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                         <path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/>

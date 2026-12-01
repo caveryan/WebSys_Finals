@@ -42,6 +42,27 @@ function require_login()
     }
 }
 
+function current_user_role()
+{
+    $role = isset($_SESSION['user_role']) ? strtolower(trim((string)$_SESSION['user_role'])) : 'user';
+    return in_array($role, array('admin', 'user'), true) ? $role : 'user';
+}
+
+function is_admin()
+{
+    return logged_in() && current_user_role() === 'admin';
+}
+
+function require_admin()
+{
+    require_login();
+
+    if (!is_admin()) {
+        set_flash('error', 'You do not have permission to access that page.');
+        redirect('dashboard.php');
+    }
+}
+
 function set_flash($type, $message)
 {
     $_SESSION['flash_message'] = array(
@@ -55,6 +76,7 @@ function get_flash()
     if (!isset($_SESSION['flash_message'])) {
         return null;
     }
+
     $message = $_SESSION['flash_message'];
     unset($_SESSION['flash_message']);
     return $message;
@@ -74,14 +96,17 @@ function csrf_token()
         } elseif (function_exists('openssl_random_pseudo_bytes')) {
             $strong = false;
             $bytes = openssl_random_pseudo_bytes(32, $strong);
+
             if ($bytes === false || !$strong) {
                 throw new Exception('A secure random generator is unavailable.');
             }
+
             $_SESSION['csrf_token'] = bin2hex($bytes);
         } else {
             throw new Exception('A secure random generator is unavailable.');
         }
     }
+
     return $_SESSION['csrf_token'];
 }
 

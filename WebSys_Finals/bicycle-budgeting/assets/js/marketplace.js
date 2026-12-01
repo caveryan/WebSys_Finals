@@ -13,6 +13,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
     let savedItems=[];
     let projects=[];
+    let searchRequestId=0;
 
     const connectionNote=document.getElementById('marketplaceConnectionNote');
 
@@ -320,6 +321,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
     form.addEventListener('submit',async event=>{
         event.preventDefault();
+        const requestId=++searchRequestId;
 
         const params=new URLSearchParams();
         params.set('q',document.getElementById('marketplaceKeyword').value.trim());
@@ -336,18 +338,20 @@ document.addEventListener('DOMContentLoaded',function(){
         try{
             const response=await fetch('api/marketplace_search.php?'+params.toString(),{headers:{Accept:'application/json'}});
             const data=await response.json();
+            if(requestId!==searchRequestId)return;
 
             if(!response.ok||!data.success)throw new Error(data.message||'Search failed.');
 
-            if(!data.products.length){
+            const products=Array.isArray(data.products)?data.products:[];
+            if(!products.length){
                 message.textContent='No matching products found.';
                 return;
             }
 
-            message.textContent=data.count+' products found.';
-            data.products.forEach(renderProduct);
+            message.textContent=products.length+' products found.';
+            products.forEach(renderProduct);
         }catch(error){
-            message.textContent=error.message;
+            if(requestId===searchRequestId)message.textContent=error.message;
         }
     });
 
