@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/bicycle_visuals.php';
 require_login();
+
 $pageTitle = 'Bicycle Builder';
 $builderScriptPath = __DIR__ . '/../assets/js/builder.js';
 $builderScriptVersion = is_file($builderScriptPath) ? filemtime($builderScriptPath) : APP_VERSION;
@@ -15,11 +16,6 @@ $projectId = max(0, (int)(isset($_GET['project_id']) ? $_GET['project_id'] : (is
 $project = null;
 $initialBudget = 0;
 $initialParts = array();
-$bicycles = array();
-
-$stmt = $pdo->prepare('SELECT bicycle_id, bicycle_name, bicycle_type, brand, model FROM bicycles WHERE user_id = ? ORDER BY created_at DESC');
-$stmt->execute(array($userId));
-$bicycles = $stmt->fetchAll();
 
 if ($projectId > 0) {
     $stmt = $pdo->prepare("SELECT p.*, bp.bicycle_type AS plan_bicycle_type, bp.bicycle_brand, bp.bicycle_model, bp.build_name, bp.updated_at AS builder_plan_updated_at, b.bicycle_id AS saved_bicycle_id, b.bicycle_name, b.bicycle_type AS saved_bicycle_type, b.brand AS saved_bicycle_brand, b.model AS saved_bicycle_model FROM projects p LEFT JOIN builder_plans bp ON bp.project_id = p.project_id LEFT JOIN bicycles b ON b.bicycle_id = p.bicycle_id AND b.user_id = p.user_id WHERE p.project_id = ? AND p.user_id = ? LIMIT 1");
@@ -195,15 +191,6 @@ require __DIR__ . '/../includes/header.php';
             </div>
             <button type="button" class="builder-primary-button bike-select-confirm" id="confirmBikeType">Select Bicycle</button>
             <p id="bikeSelectionStatus" class="bike-selection-status" role="status" aria-live="polite"></p>
-            <div class="bike-select-saved">
-                <label for="savedBicycle">Saved bicycle (optional)</label>
-                <select id="savedBicycle" data-guide="builder-existing-bike">
-                    <option value="">Create a new bicycle build</option>
-                    <?php foreach ($bicycles as $bicycle): ?>
-                        <option value="<?= (int)$bicycle['bicycle_id'] ?>" data-type="<?= h($bicycle['bicycle_type']) ?>" data-brand="<?= h($bicycle['brand']) ?>" data-model="<?= h($bicycle['model']) ?>" data-name="<?= h($bicycle['bicycle_name']) ?>" <?= isset($initial['bicycleId']) && $initial['bicycleId'] == $bicycle['bicycle_id'] ? 'selected' : '' ?>><?= h($bicycle['bicycle_name']) ?> · <?= h($bicycle['bicycle_type']) ?><?= !empty($bicycle['brand']) ? ' · ' . h($bicycle['brand']) : '' ?><?= !empty($bicycle['model']) ? ' ' . h($bicycle['model']) : '' ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
         </div>
 
         <input type="hidden" id="bikeTypeValue" value="">
@@ -551,7 +538,6 @@ window.BICYCLE_BUILDER = <?= json_encode(array(
     'components' => $components,
     'bikeTypes' => $bikeTypes,
     'bikeComponentMap' => $bikeComponentMap,
-    'bicycles' => $bicycles,
     'initial' => $initial
 ), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
 </script>
