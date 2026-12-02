@@ -59,14 +59,145 @@ function ensure_build_part_payment_schema($pdo)
         CONSTRAINT fk_build_purchase_history_project FOREIGN KEY (project_id) REFERENCES projects(project_id) ON DELETE CASCADE ON UPDATE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-    $hasHistory = $pdo->query('SELECT history_id FROM project_build_purchase_history LIMIT 1')->fetch();
-    if (!$hasHistory) {
-        $pdo->exec("INSERT INTO project_build_purchase_history (user_id,project_id,event_type,component_label,product_title,brand,price,created_at)
-            SELECT p.user_id,part.project_id,'paid',part.component_label,part.product_title,part.brand,part.price,COALESCE(part.paid_at,NOW())
-            FROM project_build_parts part
-            INNER JOIN projects p ON p.project_id=part.project_id
-            WHERE part.is_paid=1");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS bicycle_budgeting_migrations (
+        migration_key VARCHAR(100) PRIMARY KEY,
+        applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    $stmt = $pdo->prepare('SELECT migration_key FROM bicycle_budgeting_migrations WHERE migration_key=? LIMIT 1');
+    $stmt->execute(array('seed_build_purchase_history_v1'));
+    if (!$stmt->fetch()) {
+        $hasHistory = $pdo->query('SELECT history_id FROM project_build_purchase_history LIMIT 1')->fetch();
+        if (!$hasHistory) {
+            $pdo->exec("INSERT INTO project_build_purchase_history (user_id,project_id,event_type,component_label,product_title,brand,price,created_at)
+                SELECT p.user_id,part.project_id,'paid',part.component_label,part.product_title,part.brand,part.price,COALESCE(part.paid_at,NOW())
+                FROM project_build_parts part
+                INNER JOIN projects p ON p.project_id=part.project_id
+                WHERE part.is_paid=1");
+        }
+        $stmt = $pdo->prepare('INSERT INTO bicycle_budgeting_migrations (migration_key) VALUES (?)');
+        $stmt->execute(array('seed_build_purchase_history_v1'));
     }
+}
+
+function ensure_savings_budget_schema($pdo)
+{
+    $hasBudgetApplied = $pdo->query("SHOW COLUMNS FROM savings_records LIKE 'budget_applied'")->fetch();
+    if (!$hasBudgetApplied) {
+        $pdo->exec('ALTER TABLE savings_records ADD COLUMN budget_applied TINYINT(1) NOT NULL DEFAULT 0 AFTER notes');
+    }
+
+    if (!$pdo->query('SELECT saving_id FROM savings_records WHERE budget_applied=0 LIMIT 1')->fetch()) {
+        return;
+    }
+
+    $pdo->beginTransaction();
+    try {
+        $stmt = $pdo->query('SELECT saving_id,user_id,project_id,amount FROM savings_records WHERE budget_applied=0 ORDER BY saving_id FOR UPDATE');
+        $pendingRecords = $stmt->fetchAll();
+        $budgetAdds = array();
+        $recordIds = array();
+
+        foreach ($pendingRecords as $record) {
+            $recordIds[] = (int)$record['saving_id'];
+            $projectId = (int)$record['project_id'];
+            if ($projectId <= 0) continue;
+
+            if (!isset($budgetAdds[$projectId])) {
+                $budgetAdds[$projectId] = array('user_id' => (int)$record['user_id'], 'cents' => 0);
+            }
+            $budgetAdds[$projectId]['cents'] += (int)round((float)$record['amount'] * 100);
+        }
+
+        $addBudget = $pdo->prepare('UPDATE projects SET budget_amount=budget_amount+? WHERE project_id=? AND user_id=?');
+        $touchPlan = $pdo->prepare('UPDATE builder_plans SET updated_at=CURRENT_TIMESTAMP WHERE project_id=?');
+        foreach ($budgetAdds as $projectId => $addition) {
+            $amount = number_format($addition['cents'] / 100, 2, '.', '');
+            $addBudget->execute(array($amount, $projectId, $addition['user_id']));
+            $touchPlan->execute(array($projectId));
+        }
+
+        $markApplied = $pdo->prepare('UPDATE savings_records SET budget_applied=1 WHERE saving_id=?');
+        foreach ($recordIds as $recordId) {
+            $markApplied->execute(array($recordId));
+        }
+
+        $pdo->commit();
+    } catch (Exception $error) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $error;
+    }
+}
+
+function ensure_build_plan_history_schema($pdo)
+{
+    $pdo->exec("CREATE TABLE IF NOT EXISTS build_plan_history (
+        history_id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        project_id INT NULL,
+        source_record_id INT NULL,
+        event_type ENUM('created','edited','budget_increased','budget_decreased','deleted') NOT NULL,
+        plan_name VARCHAR(150) NOT NULL,
+        description VARCHAR(500) NULL,
+        amount DECIMAL(12,2) NULL,
+        previous_budget DECIMAL(12,2) NULL,
+        new_budget DECIMAL(12,2) NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_build_plan_history_source (source_record_id),
+        KEY idx_build_plan_history_user (user_id, history_id),
+        KEY idx_build_plan_history_project (project_id, history_id),
+        CONSTRAINT fk_build_plan_history_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE ON UPDATE CASCADE,
+        CONSTRAINT fk_build_plan_history_project FOREIGN KEY (project_id) REFERENCES projects(project_id) ON DELETE SET NULL ON UPDATE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+    $hasHistoryLogged = $pdo->query("SHOW COLUMNS FROM savings_records LIKE 'history_logged'")->fetch();
+    if (!$hasHistoryLogged) {
+        $pdo->exec('ALTER TABLE savings_records ADD COLUMN history_logged TINYINT(1) NOT NULL DEFAULT 0 AFTER budget_applied');
+    }
+
+    // Import old savings as budget increases once, while keeping clear-history permanent.
+    $pdo->beginTransaction();
+    try {
+        $rows = $pdo->query("SELECT s.saving_id,s.user_id,s.project_id,s.amount,s.saving_date,s.notes,p.project_name
+            FROM savings_records s LEFT JOIN projects p ON p.project_id=s.project_id
+            WHERE s.history_logged=0 ORDER BY s.saving_id FOR UPDATE")->fetchAll();
+        $insert = $pdo->prepare('INSERT INTO build_plan_history (user_id,project_id,source_record_id,event_type,plan_name,description,amount,created_at) VALUES (?,?,?,\'budget_increased\',?,?,?,?)');
+        $markLogged = $pdo->prepare('UPDATE savings_records SET history_logged=1 WHERE saving_id=?');
+        foreach ($rows as $row) {
+            if ((int)$row['project_id'] > 0) {
+                $description = trim((string)$row['notes']);
+                if ($description === '') $description = 'Previously recorded savings added to this build budget.';
+                $insert->execute(array(
+                    (int)$row['user_id'],
+                    (int)$row['project_id'],
+                    (int)$row['saving_id'],
+                    $row['project_name'] ? $row['project_name'] : 'Deleted bicycle plan',
+                    $description,
+                    $row['amount'],
+                    $row['saving_date'] . ' 00:00:00'
+                ));
+            }
+            $markLogged->execute(array((int)$row['saving_id']));
+        }
+        $pdo->commit();
+    } catch (Exception $error) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $error;
+    }
+}
+
+function record_build_plan_history($pdo, $userId, $projectId, $eventType, $planName, $description = null, $amount = null, $previousBudget = null, $newBudget = null)
+{
+    $stmt = $pdo->prepare('INSERT INTO build_plan_history (user_id,project_id,event_type,plan_name,description,amount,previous_budget,new_budget) VALUES (?,?,?,?,?,?,?,?)');
+    $stmt->execute(array(
+        (int)$userId,
+        $projectId ? (int)$projectId : null,
+        $eventType,
+        substr(trim((string)$planName), 0, 150),
+        $description !== null ? substr(trim((string)$description), 0, 500) : null,
+        $amount,
+        $previousBudget,
+        $newBudget
+    ));
 }
 
 function logged_in()

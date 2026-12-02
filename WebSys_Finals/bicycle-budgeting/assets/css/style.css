@@ -3883,3 +3883,50 @@ body.logout-screen .logout-card{width:100%;max-width:680px;padding:65px 55px}
     .app-main .build-purchase-part-state{grid-column:2;align-items:flex-start;text-align:left}
     .app-main .build-purchase-image{width:52px;height:52px}
 }
+.build-history-page{display:grid;gap:14px;min-width:0}
+.build-history-toolbar{position:sticky;top:8px;z-index:35;padding:16px;border:1px solid var(--border-color);border-radius:18px;background:rgba(8,35,52,.96);box-shadow:0 10px 28px rgba(0,12,24,.3);backdrop-filter:blur(14px)}
+.build-history-toolbar-top{display:flex;align-items:center;justify-content:space-between;gap:18px}
+.build-history-toolbar-top h1{margin:0 0 4px;font-size:clamp(24px,3vw,34px)}
+.build-history-toolbar-top p:last-child{margin:0;color:var(--text-muted)}
+.build-history-clear{flex:none}
+.build-history-tabs{display:flex;gap:8px;margin-top:14px;overflow-x:auto;padding:2px 1px 3px}
+.build-history-tabs>a{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:210px;padding:10px 13px;border:1px solid var(--border-color);border-radius:11px;background:rgba(11,50,69,.75);color:var(--text-muted);text-decoration:none;white-space:nowrap}
+.build-history-tabs>a.active{border-color:var(--text-accent);background:rgba(8,185,208,.16);color:var(--text-dark);box-shadow:inset 0 0 0 1px rgba(83,217,232,.15)}
+.build-history-tabs>a span{font-weight:700}
+.build-history-tabs>a small{font-size:11px;opacity:.8}
+.app-main .build-history-panel{min-width:0;padding:16px;margin-bottom:0}
+.build-history-panel-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:12px}
+.build-history-panel-heading h2{margin:0 0 4px;font-size:20px}
+.build-history-panel-heading p:last-child{margin:0;color:var(--text-muted);font-size:13px}
+.build-history-panel-heading .eyebrow{margin:0 0 4px}
+.build-history-scroll{max-height:min(64vh,680px);overflow-y:auto;overflow-x:hidden;direction:rtl;scrollbar-gutter:stable;overscroll-behavior:contain;border:1px solid var(--border-color);border-radius:13px;background:rgba(5,31,46,.45);scrollbar-width:thin;scrollbar-color:var(--text-accent) rgba(18,57,74,.8)}
+.build-history-scroll-content{direction:ltr;padding:9px}
+.build-history-scroll::-webkit-scrollbar{width:11px}
+.build-history-scroll::-webkit-scrollbar-track{background:rgba(18,57,74,.8);border-radius:9px}
+.build-history-scroll::-webkit-scrollbar-thumb{background:var(--text-accent);border:3px solid rgba(18,57,74,.8);border-radius:9px}
+.build-history-list{display:grid;gap:8px;list-style:none;margin:0;padding:0}
+.build-history-entry{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:14px;padding:12px 13px;border:1px solid var(--border-color);border-radius:11px;background:rgba(17,57,76,.54)}
+.build-history-entry-body{min-width:0}
+.build-history-entry-title{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.build-history-entry-title h3{margin:0;font-size:15px;line-height:1.35;overflow-wrap:anywhere}
+.build-history-entry-body>p{margin:6px 0 0;color:var(--text-muted);font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+.build-history-entry-body>p.build-history-detail{color:var(--text-dark)}
+.build-history-entry-meta{display:grid;justify-items:end;gap:9px;white-space:nowrap}
+.build-history-entry-meta time{color:var(--text-muted);font-size:11px}
+.build-history-entry-meta form{margin:0}
+.build-history-entry-meta .btn{min-height:30px;padding:5px 10px;font-size:12px}
+.build-history-empty{padding:26px 18px;text-align:center;color:var(--text-muted)}
+.build-history-empty strong{display:block;margin-bottom:5px;color:var(--text-dark)}
+.build-history-empty p{margin:0;font-size:13px}
+@media(max-width:640px){
+    .build-history-toolbar{top:4px;padding:12px}
+    .build-history-toolbar-top{align-items:flex-start;gap:12px}
+    .build-history-toolbar-top h1{font-size:24px}
+    .build-history-toolbar-top>div>p:last-child{max-width:235px;font-size:12px}
+    .build-history-tabs>a{min-width:185px;padding:9px 10px}
+    .app-main .build-history-panel{padding:12px}
+    .build-history-panel-heading{align-items:flex-start}
+    .build-history-panel-heading .btn{padding:8px 10px;font-size:12px;white-space:nowrap}
+    .build-history-entry{grid-template-columns:minmax(0,1fr);gap:9px;padding:11px}
+    .build-history-entry-meta{display:flex;justify-content:space-between;align-items:center;white-space:normal}
+}

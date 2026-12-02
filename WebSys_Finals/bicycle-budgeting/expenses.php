@@ -157,15 +157,11 @@ if (!$selectedProject && $projects) {
 }
 
 $parts = array();
-$history = array();
 if ($selectedProject) {
     $stmt = $pdo->prepare('SELECT * FROM project_build_parts WHERE project_id=? ORDER BY is_paid ASC,component_label ASC,build_part_id ASC');
     $stmt->execute(array($selectedProjectId));
     $parts = $stmt->fetchAll();
 
-    $stmt = $pdo->prepare('SELECT * FROM project_build_purchase_history WHERE project_id=? AND user_id=? ORDER BY history_id DESC');
-    $stmt->execute(array($selectedProjectId, $userId));
-    $history = $stmt->fetchAll();
 }
 
 $flash = get_flash();
@@ -191,9 +187,9 @@ require __DIR__ . '/includes/header.php';
     <div>
         <p class="eyebrow">PLAN · BUY · BUILD</p>
         <h1>Build Purchases</h1>
-        <p>Choose a build, mark the parts you have bought, and track when your bicycle is ready.</p>
+        <p>Choose a build and mark the parts you have bought. Purchase updates appear in Build History.</p>
     </div>
-    <a class="btn" href="<?= h(url('builder/index.php')) ?>">Open Bicycle Builder</a>
+    <div><a class="btn" href="<?= h(url('builder/index.php')) ?>">Open Bicycle Builder</a> <a class="btn" href="<?= h(url('build-history.php')) ?>" data-guide="expenses-history-link">Build History</a></div>
 </div>
 
 <?php if ($flash): ?>
@@ -272,7 +268,7 @@ require __DIR__ . '/includes/header.php';
         <section class="content-card build-purchase-empty">
             <h2>No planned parts in this build yet</h2>
             <p>Use Bicycle Builder to add the frame and other parts you plan to buy. They will show up here automatically.</p>
-            <a class="btn" href="<?= h(url('builder/index.php?project=' . $selectedProjectId)) ?>">Add parts to this build</a>
+            <a class="btn" href="<?= h(url('builder/index.php?project_id=' . $selectedProjectId)) ?>">Add parts to this build</a>
         </section>
     <?php else: ?>
         <form method="post" class="build-parts-manager" data-guide="expenses-selection">
@@ -355,48 +351,6 @@ require __DIR__ . '/includes/header.php';
         <?php endif; ?>
     </section>
 
-    <section class="content-card build-purchase-history" data-guide="expenses-history">
-        <div class="build-purchase-history-heading">
-            <div>
-                <p class="eyebrow">BUILD ACTIVITY</p>
-                <h2>Purchase and build history</h2>
-                <p>See when parts were marked paid or planned, and when this build was completed or reopened.</p>
-            </div>
-        </div>
-        <?php if ($history): ?>
-            <ol class="build-purchase-history-list">
-                <?php foreach ($history as $entry): ?>
-                    <?php
-                    $eventLabels = array(
-                        'paid' => 'Marked paid',
-                        'planned' => 'Returned to planned',
-                        'completed' => 'Build completed',
-                        'reopened' => 'Build reopened'
-                    );
-                    $eventType = (string)$entry['event_type'];
-                    $eventTime = strtotime($entry['created_at']);
-                    ?>
-                    <li class="build-purchase-history-entry">
-                        <div class="build-purchase-history-details">
-                            <span class="build-status-pill <?= in_array($eventType, array('paid','completed'), true) ? 'is-complete' : '' ?>"><?= h(isset($eventLabels[$eventType]) ? $eventLabels[$eventType] : 'Updated') ?></span>
-                            <?php if ($entry['product_title']): ?>
-                                <strong><?= h($entry['component_label']) ?> · <?= h($entry['product_title']) ?></strong>
-                                <?php if ($entry['brand']): ?><small><?= h($entry['brand']) ?></small><?php endif; ?>
-                            <?php else: ?>
-                                <strong><?= h($selectedProject['build_name']) ?></strong>
-                            <?php endif; ?>
-                        </div>
-                        <div class="build-purchase-history-meta">
-                            <?php if (in_array($eventType, array('paid','planned'), true)): ?><strong><?= money($entry['price']) ?></strong><?php endif; ?>
-                            <time datetime="<?= h(date('c', $eventTime)) ?>"><?= h(date('M j, Y · g:i A', $eventTime)) ?></time>
-                        </div>
-                    </li>
-                <?php endforeach; ?>
-            </ol>
-        <?php else: ?>
-            <p class="build-purchase-history-empty">No activity recorded yet. Part payment and build status updates will appear here.</p>
-        <?php endif; ?>
-    </section>
 <?php endif; ?>
 
 <?php require __DIR__ . '/includes/footer.php'; ?>

@@ -136,6 +136,11 @@ CREATE TABLE IF NOT EXISTS project_build_purchase_history (
     CONSTRAINT fk_build_purchase_history_project FOREIGN KEY (project_id) REFERENCES projects(project_id) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS bicycle_budgeting_migrations (
+    migration_key VARCHAR(100) PRIMARY KEY,
+    applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS parts_catalog (
     catalog_id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL,
@@ -178,11 +183,50 @@ CREATE TABLE IF NOT EXISTS savings_records (
     amount DECIMAL(12,2) NOT NULL DEFAULT 0.00,
     saving_date DATE NOT NULL,
     notes VARCHAR(255) NULL,
+    budget_applied TINYINT(1) NOT NULL DEFAULT 0,
+    history_logged TINYINT(1) NOT NULL DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     KEY idx_savings_user (user_id),
     KEY idx_savings_project (project_id),
     CONSTRAINT fk_savings_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT fk_savings_project FOREIGN KEY (project_id) REFERENCES projects(project_id) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+SET @column_exists = (
+    SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'savings_records' AND COLUMN_NAME = 'budget_applied'
+);
+SET @sql = IF(@column_exists = 0, 'ALTER TABLE savings_records ADD COLUMN budget_applied TINYINT(1) NOT NULL DEFAULT 0 AFTER notes', 'SELECT 1');
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @column_exists = (
+    SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'savings_records' AND COLUMN_NAME = 'history_logged'
+);
+SET @sql = IF(@column_exists = 0, 'ALTER TABLE savings_records ADD COLUMN history_logged TINYINT(1) NOT NULL DEFAULT 0 AFTER budget_applied', 'SELECT 1');
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+CREATE TABLE IF NOT EXISTS build_plan_history (
+    history_id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    project_id INT NULL,
+    source_record_id INT NULL,
+    event_type ENUM('created','edited','budget_increased','budget_decreased','deleted') NOT NULL,
+    plan_name VARCHAR(150) NOT NULL,
+    description VARCHAR(500) NULL,
+    amount DECIMAL(12,2) NULL,
+    previous_budget DECIMAL(12,2) NULL,
+    new_budget DECIMAL(12,2) NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_build_plan_history_source (source_record_id),
+    KEY idx_build_plan_history_user (user_id, history_id),
+    KEY idx_build_plan_history_project (project_id, history_id),
+    CONSTRAINT fk_build_plan_history_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_build_plan_history_project FOREIGN KEY (project_id) REFERENCES projects(project_id) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS parts (

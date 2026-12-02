@@ -2,9 +2,11 @@
 <?php
 require_once __DIR__ . '/includes/functions.php';
 require_login();
+redirect('budget-plan.php');
 
 $pageTitle = 'Savings Tracker';
 $pdo = require __DIR__ . '/config/database.php';
+ensure_savings_budget_schema($pdo);
 $userId = current_user_id();
 $errors = array();
 
@@ -20,14 +22,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $date = isset($_POST['saving_date']) ? (string)$_POST['saving_date'] : date('Y-m-d');
     $notes = isset($_POST['notes']) ? trim((string)$_POST['notes']) : '';
 
-    $stmt = $pdo->prepare('SELECT project_id FROM projects WHERE project_id = ? AND user_id = ?');
+    $stmt = $pdo->prepare('SELECT project_id,project_name FROM projects WHERE project_id = ? AND user_id = ?');
     $stmt->execute(array($projectId, $userId));
-    if (!$stmt->fetch()) {
+    $selectedProject = $stmt->fetch();
+    if (!$selectedProject) {
         $errors[] = 'Choose one of your bicycle plans.';
     }
 
-    if ($amount === false || $amount <= 0) {
-        $errors[] = 'Enter an amount greater than zero.';
+    if ($amount === false || $amount <= 0 || $amount > 9999999999.99) {
+        $errors[] = 'Enter an amount greater than zero and no more than ₱9,999,999,999.99.';
     }
 
     $dateObject = DateTime::createFromFormat('Y-m-d', $date);
@@ -36,10 +39,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (!$errors) {
-        $stmt = $pdo->prepare('INSERT INTO savings_records (user_id, project_id, amount, saving_date, notes) VALUES (?, ?, ?, ?, ?)');
-        $stmt->execute(array($userId, $projectId, $amount, $date, $notes !== '' ? $notes : null));
-        set_flash('success', 'Savings record added.');
-        redirect('savings.php');
+        try {
+            $pdo->beginTransaction();
+            $stmt = $pdo->prepare('SELECT project_id,project_name,budget_amount FROM projects WHERE project_id=? AND user_id=? FOR UPDATE');
+            $stmt->execute(array($projectId, $userId));
+            $lockedProject = $stmt->fetch();
+
+            if (!$lockedProject) {
+                $pdo->rollBack();
+                $errors[] = 'That build plan is no longer available. Choose another plan.';
+            } elseif ((float)$lockedProject['budget_amount'] + (float)$amount > 9999999999.99) {
+                $pdo->rollBack();
+                $errors[] = 'This contribution would exceed the maximum build budget of ₱9,999,999,999.99.';
+            } else {
+                $stmt = $pdo->prepare('UPDATE projects SET budget_amount=budget_amount+? WHERE project_id=? AND user_id=?');
+                $stmt->execute(array($amount, $projectId, $userId));
+                $stmt = $pdo->prepare('UPDATE builder_plans SET updated_at=CURRENT_TIMESTAMP WHERE project_id=?');
+                $stmt->execute(array($projectId));
+                $stmt = $pdo->prepare('INSERT INTO savings_records (user_id, project_id, amount, saving_date, notes, budget_applied) VALUES (?, ?, ?, ?, ?, 1)');
+                $stmt->execute(array($userId, $projectId, $amount, $date, $notes !== '' ? $notes : null));
+                $pdo->commit();
+
+                set_flash('success', money($amount) . ' was added to the build budget for ' . $lockedProject['project_name'] . '.');
+                redirect('savings.php');
+            }
+        } catch (Exception $error) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            error_log('Savings budget update: ' . $error->getMessage());
+            $errors[] = 'Could not update this build budget. Refresh the page and try again.';
+        }
     }
 }
 
@@ -59,7 +87,11 @@ $stmt = $pdo->prepare('SELECT COALESCE(SUM(budget_amount),0) FROM projects WHERE
 $stmt->execute(array($userId));
 $totalBudget = (float)$stmt->fetchColumn();
 
-$remaining = max(0, $totalBudget - $totalSavings);
+$stmt = $pdo->prepare('SELECT COALESCE(SUM(part.price),0) FROM project_build_parts part INNER JOIN projects p ON p.project_id=part.project_id WHERE p.user_id=?');
+$stmt->execute(array($userId));
+$plannedPartsTotal = (float)$stmt->fetchColumn();
+
+$availableBudget = max(0, $totalBudget - $plannedPartsTotal);
 
 require __DIR__ . '/includes/header.php';
 ?>
@@ -81,12 +113,12 @@ require __DIR__ . '/includes/header.php';
     <article class="stat-card">
         <span>Combined Build Budgets</span>
         <h2><?= money($totalBudget) ?></h2>
-        <p>Budget across your saved plans</p>
+        <p>Includes savings added to your plans</p>
     </article>
     <article class="stat-card">
-        <span>Remaining Savings Goal</span>
-        <h2><?= money($remaining) ?></h2>
-        <p>Combined budget less recorded savings</p>
+        <span>Available Build Budget</span>
+        <h2><?= money($availableBudget) ?></h2>
+        <p>Combined plan budgets less selected part costs</p>
     </article>
 </section>
 
@@ -107,14 +139,14 @@ require __DIR__ . '/includes/header.php';
                 <select name="project_id" required>
                     <option value="">Choose build</option>
                     <?php foreach ($projects as $project): ?>
-                        <option value="<?= (int)$project['project_id'] ?>"><?= h($project['project_name']) ?> — <?= money($project['budget_amount']) ?></option>
+                        <option value="<?= (int)$project['project_id'] ?>"><?= h($project['project_name']) ?> — Allocated budget: <?= money($project['budget_amount']) ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>
 
             <div class="form-group" data-guide="savings-amount">
                 <label>Amount Saved (₱)</label>
-                <input type="number" name="amount" min="0.01" step="0.01" required>
+                <input type="number" name="amount" min="0.01" max="9999999999.99" step="0.01" required>
             </div>
 
             <div class="form-group" data-guide="savings-date">

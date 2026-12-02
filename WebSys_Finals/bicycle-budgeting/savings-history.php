@@ -2,6 +2,7 @@
 <?php
 require_once __DIR__ . '/includes/functions.php';
 require_login();
+redirect('build-history.php');
 
 $pageTitle = 'Savings History';
 $pdo = require __DIR__ . '/config/database.php';

@@ -202,9 +202,14 @@ if ($profilePicture !== '') {
                     <span>Build Purchases</span>
                 </a>
 
-                <a class="<?= ($currentPage === 'savings.php' || $currentPage === 'savings-history.php') ? 'active' : '' ?>" href="<?= h(url('savings.php')) ?>">
+                <a class="<?= $currentPage === 'build-history.php' ? 'active' : '' ?>" href="<?= h(url('build-history.php')) ?>">
                     <span class="sidebar-nav-icon">◷</span>
-                    <span>Savings</span>
+                    <span>Build History</span>
+                </a>
+
+                <a class="<?= in_array($currentPage, array('budget-plan.php','savings.php','savings-history.php'), true) ? 'active' : '' ?>" href="<?= h(url('budget-plan.php')) ?>">
+                    <span class="sidebar-nav-icon">₱</span>
+                    <span>Build Budget</span>
                 </a>
 
             </nav>

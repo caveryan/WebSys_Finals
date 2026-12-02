@@ -102,8 +102,8 @@ if (strlen($bicycleName) > 150 || strlen($name) > 150 || strlen($brand) > 120 ||
     save_reply(array('success' => false, 'message' => 'One of the bicycle details is too long.'), 422);
 }
 
-if ($budget === false || $budget < 0 || $budget > 999999999) {
-    save_reply(array('success' => false, 'message' => 'Enter a valid target budget.'), 422);
+if ($budget === false || $budget < 0 || $budget > 9999999999.99) {
+    save_reply(array('success' => false, 'message' => 'Enter a valid plan budget.'), 422);
 }
 
 if (!is_array($parts) || count($parts) > count($components)) {
@@ -112,12 +112,16 @@ if (!is_array($parts) || count($parts) > count($components)) {
 
 $pdo = require __DIR__ . '/../config/database.php';
 ensure_build_part_payment_schema($pdo);
+ensure_savings_budget_schema($pdo);
+ensure_build_plan_history_schema($pdo);
+$isExistingPlan = $projectId > 0;
+$previousBudget = null;
 
 try {
     $pdo->beginTransaction();
 
     if ($projectId > 0) {
-        $stmt = $pdo->prepare('SELECT project_id, bicycle_id FROM projects WHERE project_id = ? AND user_id = ? FOR UPDATE');
+        $stmt = $pdo->prepare('SELECT project_id, bicycle_id, project_name, budget_amount FROM projects WHERE project_id = ? AND user_id = ? FOR UPDATE');
         $stmt->execute(array($projectId, $userId));
         $existing = $stmt->fetch();
 
@@ -125,6 +129,7 @@ try {
             $pdo->rollBack();
             save_reply(array('success' => false, 'message' => 'Build plan not found.'), 404);
         }
+        $previousBudget = (float)$existing['budget_amount'];
 
         if ($bicycleId > 0) {
             $stmt = $pdo->prepare('SELECT bicycle_id FROM bicycles WHERE bicycle_id = ? AND user_id = ? LIMIT 1');
@@ -312,6 +317,17 @@ try {
 
     $stmt = $pdo->prepare("UPDATE projects SET status='Ongoing', end_date=NULL WHERE project_id=? AND user_id=? AND status='Completed' AND (NOT EXISTS (SELECT 1 FROM project_build_parts WHERE project_id=?) OR EXISTS (SELECT 1 FROM project_build_parts WHERE project_id=? AND is_paid=0))");
     $stmt->execute(array($projectId, $userId, $projectId, $projectId));
+
+    if ($isExistingPlan) {
+        record_build_plan_history($pdo, $userId, $projectId, 'edited', $name, 'Updated plan details and selected components.');
+        if ($previousBudget !== null && abs($budget - $previousBudget) >= 0.01) {
+            $eventType = $budget > $previousBudget ? 'budget_increased' : 'budget_decreased';
+            $changeAmount = abs($budget - $previousBudget);
+            record_build_plan_history($pdo, $userId, $projectId, $eventType, $name, 'Budget changed while editing the plan.', $changeAmount, $previousBudget, $budget);
+        }
+    } else {
+        record_build_plan_history($pdo, $userId, $projectId, 'created', $name, 'Created a new bike plan.', null, null, $budget);
+    }
 
     $pdo->commit();
 

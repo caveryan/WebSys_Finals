@@ -6,6 +6,8 @@ require_login();
 
 $pageTitle = 'My Garage';
 $pdo = require __DIR__ . '/config/database.php';
+ensure_savings_budget_schema($pdo);
+ensure_build_plan_history_schema($pdo);
 $userId = current_user_id();
 $errors = array();
 
@@ -23,13 +25,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             try {
                 $pdo->beginTransaction();
-                $stmt = $pdo->prepare('SELECT project_id,bicycle_id FROM projects WHERE project_id=? AND user_id=? LIMIT 1');
+                $stmt = $pdo->prepare('SELECT project_id,bicycle_id,project_name,budget_amount FROM projects WHERE project_id=? AND user_id=? FOR UPDATE');
                 $stmt->execute(array($projectId,$userId));
                 $project = $stmt->fetch();
 
                 if (!$project) throw new Exception('Build plan not found.');
 
                 $bicycleId = (int)$project['bicycle_id'];
+                record_build_plan_history($pdo, $userId, $projectId, 'deleted', $project['project_name'], 'Bike plan deleted from My Garage.', null, (float)$project['budget_amount'], null);
 
                 $stmt = $pdo->prepare('DELETE FROM project_build_parts WHERE project_id=?');
                 $stmt->execute(array($projectId));

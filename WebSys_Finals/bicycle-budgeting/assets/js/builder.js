@@ -5,7 +5,23 @@ document.addEventListener('DOMContentLoaded', () => {
     const componentMap = config.bikeComponentMap || {};
     const $ = id => document.getElementById(id);
     const screens = [...document.querySelectorAll('.builder-screen')];
-    const draftKey = `bicycle-builder-draft:${config.userId || 'user'}:${config.projectId || 'new'}`;
+    const userDraftScope = config.userId || 'user';
+    const editingProjectId = Number(config.projectId || 0);
+    let draftToken = '';
+    if (editingProjectId <= 0) {
+        const builderUrl = new URL(window.location.href);
+        draftToken = builderUrl.searchParams.get('draft') || '';
+        if (!/^[a-zA-Z0-9-]{8,64}$/.test(draftToken)) {
+            draftToken = window.crypto && typeof window.crypto.randomUUID === 'function'
+                ? window.crypto.randomUUID()
+                : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+            builderUrl.searchParams.set('draft', draftToken);
+            window.history.replaceState(window.history.state, '', builderUrl.pathname + builderUrl.search + builderUrl.hash);
+        }
+        try { localStorage.removeItem(`bicycle-builder-draft:${userDraftScope}:new`); } catch (_) {}
+    }
+    const draftScope = editingProjectId > 0 ? String(editingProjectId) : `new:${draftToken}`;
+    const draftKey = `bicycle-builder-draft:${userDraftScope}:${draftScope}`;
     const money = value => '₱' + Number(value || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const allowedComponents = (type = bikeType()) => componentMap[type] || Object.keys(components);
     let restoredDraft = null;
@@ -1025,7 +1041,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const budget = budgetValue();
         const remaining = budget - total;
         setText('reviewBikeType', bikeType() || 'Not selected');
-        setText('reviewBudget', budget ? money(budget) : 'No target set');
+        setText('reviewBudget', budget ? money(budget) : 'No plan budget set');
         setText('reviewTotal', money(total));
         setText('reviewRemaining', budget ? money(remaining) : 'Not applicable');
         setText('reviewPartCount', `${entries.length} part(s) selected`);
@@ -1075,12 +1091,12 @@ document.addEventListener('DOMContentLoaded', () => {
         const message = $('reviewBudgetMessage');
         message.classList.remove('over-budget');
         if (!budget) {
-            message.textContent = 'No target budget was entered. You can still save this plan.';
+            message.textContent = 'No plan budget was entered. You can still save this plan.';
         } else if (remaining < 0) {
-            message.textContent = `Your selected parts are ${money(Math.abs(remaining))} over budget.`;
+            message.textContent = `Your selected parts are ${money(Math.abs(remaining))} over the plan budget.`;
             message.classList.add('over-budget');
         } else {
-            message.textContent = `You are ${money(remaining)} below your target budget.`;
+            message.textContent = `You are ${money(remaining)} below the plan budget.`;
         }
     }
     async function savePlan() {
@@ -1159,7 +1175,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('toBikeModel').addEventListener('click', () => {
         const budgetField = $('targetBudget');
         if (!budgetField.checkValidity()) {
-            setText('typeMessage', 'Enter a budget from ₱0 to ₱999,999,999, with up to two decimal places.');
+            setText('typeMessage', 'Enter a budget from ₱0 to ₱9,999,999,999.99, with up to two decimal places.');
             budgetField.reportValidity();
             return;
         }

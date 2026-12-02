@@ -8,6 +8,7 @@ $pageTitle = 'All Build Plans';
 $currentPage = 'build-plans.php';
 
 $pdo = require __DIR__ . '/../config/database.php';
+ensure_savings_budget_schema($pdo);
 
 $search = isset($_GET['search']) && is_string($_GET['search']) ? trim($_GET['search']) : '';
 $validStatuses = array('Planning', 'Ongoing', 'Completed', 'Cancelled');

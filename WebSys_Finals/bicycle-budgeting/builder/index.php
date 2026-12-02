@@ -9,9 +9,11 @@ $builderScriptVersion = is_file($builderScriptPath) ? filemtime($builderScriptPa
 $modelScriptPath = __DIR__ . '/../assets/js/bicycle-model.js';
 $modelScriptVersion = is_file($modelScriptPath) ? filemtime($modelScriptPath) : APP_VERSION;
 $pdo = require __DIR__ . '/../config/database.php';
+ensure_savings_budget_schema($pdo);
 $userId = current_user_id();
-$projectId = max(0, (int)(isset($_GET['project_id']) ? $_GET['project_id'] : 0));
+$projectId = max(0, (int)(isset($_GET['project_id']) ? $_GET['project_id'] : (isset($_GET['project']) ? $_GET['project'] : 0)));
 $project = null;
+$initialBudget = 0;
 $initialParts = array();
 $bicycles = array();
 
@@ -28,6 +30,8 @@ if ($projectId > 0) {
         set_flash('error', 'Build plan not found.');
         redirect('bicycles.php');
     }
+
+    $initialBudget = (float)$project['budget_amount'];
 
     $stmt = $pdo->prepare('SELECT * FROM project_build_parts WHERE project_id = ? ORDER BY component_label');
     $stmt->execute(array($projectId));
@@ -140,7 +144,7 @@ $initial = array(
     'bicycleId' => isset($project['saved_bicycle_id']) ? (int)$project['saved_bicycle_id'] : 0,
     'bicycleName' => isset($project['bicycle_name']) ? $project['bicycle_name'] : '',
     'projectName' => !empty($project['build_name']) ? $project['build_name'] : (isset($project['project_name']) ? $project['project_name'] : ''),
-    'budget' => (float)(isset($project['budget_amount']) ? $project['budget_amount'] : 0),
+    'budget' => $initialBudget,
     'bikeType' => !empty($project['plan_bicycle_type']) ? $project['plan_bicycle_type'] : (isset($project['saved_bicycle_type']) ? $project['saved_bicycle_type'] : ''),
     'bikeBrand' => !empty($project['bicycle_brand']) ? $project['bicycle_brand'] : (isset($project['saved_bicycle_brand']) ? $project['saved_bicycle_brand'] : ''),
     'bikeModel' => !empty($project['bicycle_model']) ? $project['bicycle_model'] : (isset($project['saved_bicycle_model']) ? $project['saved_bicycle_model'] : ''),
@@ -212,7 +216,7 @@ require __DIR__ . '/../includes/header.php';
                 </datalist>
             </label>
             <label class="bike-setup-field" for="bikeModel"><span>Bicycle model <small>OPTIONAL</small></span><input type="text" id="bikeModel" maxlength="120" placeholder="Example: Marlin 5"></label>
-            <label class="bike-setup-field bike-setup-budget-field" for="targetBudget"><span>Target budget <small>OPTIONAL</small></span><span class="bike-setup-currency-input"><b aria-hidden="true">₱</b><input type="number" id="targetBudget" min="0" max="999999999" step="0.01" placeholder="15000" inputmode="decimal"></span></label>
+            <label class="bike-setup-field bike-setup-budget-field" for="targetBudget"><span>Plan budget <small>OPTIONAL</small></span><span class="bike-setup-currency-input"><b aria-hidden="true">₱</b><input type="number" id="targetBudget" min="0" max="9999999999.99" step="0.01" placeholder="15000" inputmode="decimal"></span></label>
         </div>
 
         <div class="builder-step-actions">
@@ -476,7 +480,7 @@ require __DIR__ . '/../includes/header.php';
         </div>
         <div class="builder-review-summary" data-guide="builder-review-summary">
             <div><span>Bicycle Type</span><strong id="reviewBikeType">Not selected</strong></div>
-            <div><span>Target Budget</span><strong id="reviewBudget">₱0.00</strong></div>
+            <div><span>Plan Budget</span><strong id="reviewBudget">₱0.00</strong></div>
             <div><span>Estimated Parts Total</span><strong id="reviewTotal">₱0.00</strong></div>
             <div><span>Remaining Budget</span><strong id="reviewRemaining">₱0.00</strong></div>
         </div>

@@ -34,6 +34,7 @@ if(!logged_in()){
 }
 
 $pdo=require __DIR__ . '/../config/database.php';
+ensure_savings_budget_schema($pdo);
 $userId=current_user_id();
 
 if($_SERVER['REQUEST_METHOD']==='GET'){

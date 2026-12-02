@@ -28,7 +28,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var builderSteps = [
         { target: '[data-guide="builder-existing-bike"]', screen: 'type', title: 'Choose an Existing Bicycle', text: 'Select a saved bicycle or leave this blank to start a new bicycle build.' },
         { target: '[data-guide="builder-bike-type"]', screen: 'type', title: 'Choose a Bicycle Type', text: 'Choose the type of bicycle. The available components depend on this selection.' },
-        { target: '[data-guide="builder-details"]', screen: 'type', title: 'Enter Bicycle Details', text: 'Add a bicycle name, plan name, optional brand and model, and a target budget. These details can be edited later.' },
+        { target: '[data-guide="builder-details"]', screen: 'type', title: 'Enter Bicycle Details', text: 'Add a bicycle name, plan name, optional brand and model, and the budget for this build. Adjust a saved plan budget from Build Budget.' },
         { target: '[data-guide="builder-2d-model"]', screen: 'model', title: 'Select Parts on the 2D Bicycle', text: 'Choose a component by selecting its marker on the illustration or its matching item in the component list. Selected parts remain in your build.' },
         { target: '[data-guide="builder-assembly-stages"]', screen: 'model', title: 'Optional Assembly Stages', text: 'Use these controls to browse assembly topics in any order. The assembly guide is optional and does not limit the five main Builder steps.' },
         { target: '[data-guide="builder-component-list"]', screen: 'model', title: 'Choose a Component', text: 'Select any visible component here to search for compatible product listings. You can skip other components and return later.' },
@@ -36,7 +36,7 @@ document.addEventListener('DOMContentLoaded', function () {
         { target: '[data-guide="builder-search-filter"]', screen: 'search', title: 'Filter Your Search', text: 'Choose whether to filter by brand or maximum budget, then enter the matching filter value.' },
         { target: '[data-guide="builder-results"]', screen: 'search', title: 'Compare Search Results', text: 'Review product details and prices. Select a listing to review it before adding it to your build.' },
         { target: '[data-guide="builder-confirm-actions"]', screen: 'confirm', title: 'Confirm a Selected Part', text: 'After checking the product and any fit warnings, add it to your bicycle or cancel and choose another listing.' },
-        { target: '[data-guide="builder-review-summary"]', screen: 'review', title: 'Review Your Build', text: 'Check the bicycle type, target budget, selected parts, estimated total, and remaining budget before saving.' },
+        { target: '[data-guide="builder-review-summary"]', screen: 'review', title: 'Review Your Build', text: 'Check the bicycle type, plan budget, selected parts, estimated total, and remaining budget before saving.' },
         { target: '[data-guide="builder-save"]', screen: 'review', title: 'Save Your Build', text: 'Save the new plan or update the existing plan. Required information is checked when you save.' }
     ];
 
@@ -46,17 +46,16 @@ document.addEventListener('DOMContentLoaded', function () {
         { target: '[data-guide="expenses-selection"]', title: 'Select Bought Parts', text: 'Select one part or several parts after you have bought them.' },
         { target: '[data-guide="expenses-payment-actions"]', title: 'Update Payment Status', text: 'Mark selected parts as paid, or return them to planned if you need to correct a status.' },
         { target: '[data-guide="expenses-completion"]', title: 'Finish the Build', text: 'After every planned part is paid and you have assembled the bike, mark the build complete.' },
-        { target: '[data-guide="expenses-history"]', title: 'Build History', text: 'Review when parts changed between paid and planned, and when the build was completed or reopened.' }
+        { target: '[data-guide="expenses-history-link"]', title: 'Build History', text: 'Open the separate history page to review purchase activity, plan edits, and budget changes.' }
     ];
 
     var savingsSteps = [
-        { target: '[data-guide="savings-overview"]', title: 'Savings Overview', text: 'These totals show your recorded savings, combined build budgets, and remaining savings goal.' },
-        { target: '[data-guide="savings-project"]', title: 'Choose a Build Plan', text: 'Select the bicycle build associated with this savings entry.' },
-        { target: '[data-guide="savings-amount"]', title: 'Enter Savings Amount', text: 'Enter the amount you set aside.' },
-        { target: '[data-guide="savings-date"]', title: 'Set the Savings Date', text: 'Choose when the money was added to your savings.' },
-        { target: '[data-guide="savings-notes"]', title: 'Add an Optional Note', text: 'Use notes to explain the contribution, such as a weekly deposit.' },
-        { target: '[data-guide="savings-save"]', title: 'Record Savings', text: 'Save adds the contribution to your savings records and updates the totals.' },
-        { target: '[data-guide="savings-history"]', title: 'Review Recent Savings', text: 'The latest entries appear here. Use View Full History to see all records.' }
+        { target: '[data-guide="savings-overview"]', title: 'Build Budget Overview', text: 'Review the current combined plan budgets and estimated costs of selected parts.' },
+        { target: '[data-guide="savings-project"]', title: 'Choose a Bike Plan', text: 'Select the plan whose allocated budget you want to change.' },
+        { target: '[data-guide="savings-direction"]', title: 'Increase or Decrease', text: 'Choose whether this change adds to or reduces the selected plan budget.' },
+        { target: '[data-guide="savings-amount"]', title: 'Enter the Change Amount', text: 'Enter a positive amount. A decrease cannot take the plan budget below zero.' },
+        { target: '[data-guide="savings-notes"]', title: 'Add a Note', text: 'Optionally explain why the plan budget changed.' },
+        { target: '[data-guide="budget-history-link"]', title: 'Review Build History', text: 'Open Build History to see and remove budget, plan, and purchase history entries.' }
     ];
 
     var partsGuideSteps = [

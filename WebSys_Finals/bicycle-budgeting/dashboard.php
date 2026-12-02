@@ -6,6 +6,8 @@ require_login();
 $pageTitle = 'Dashboard';
 $pdo = require __DIR__ . '/config/database.php';
 ensure_build_part_payment_schema($pdo);
+ensure_savings_budget_schema($pdo);
+ensure_build_plan_history_schema($pdo);
 $userId = current_user_id();
 
 $stmt = $pdo->prepare("SELECT COUNT(*) AS plans,COALESCE(SUM(budget_amount),0) AS budget FROM projects WHERE user_id=?");
@@ -16,9 +18,13 @@ $stmt = $pdo->prepare("SELECT COUNT(*) AS parts,COALESCE(SUM(pbp.price),0) AS pl
 $stmt->execute(array($userId));
 $partSummary = $stmt->fetch();
 
-$stmt = $pdo->prepare("SELECT COALESCE(SUM(amount),0) FROM savings_records WHERE user_id=?");
+$stmt = $pdo->prepare("SELECT COALESCE(SUM(CASE WHEN event_type='budget_increased' THEN amount WHEN event_type='budget_decreased' THEN -amount ELSE 0 END),0) FROM build_plan_history WHERE user_id=?");
 $stmt->execute(array($userId));
-$totalSavings = (float)$stmt->fetchColumn();
+$totalBudgetChanges = (float)$stmt->fetchColumn();
+
+$stmt = $pdo->prepare("SELECT COALESCE(SUM(CASE WHEN event_type='budget_increased' THEN amount WHEN event_type='budget_decreased' THEN -amount ELSE 0 END),0) FROM build_plan_history WHERE user_id=? AND project_id IS NOT NULL");
+$stmt->execute(array($userId));
+$assignedPlanBudgetChanges = (float)$stmt->fetchColumn();
 
 $stmt = $pdo->prepare("SELECT COALESCE(SUM(pbp.price),0) FROM project_build_parts pbp INNER JOIN projects p ON p.project_id=pbp.project_id WHERE p.user_id=? AND pbp.is_paid=1");
 $stmt->execute(array($userId));
@@ -39,7 +45,7 @@ $stmt = $pdo->prepare(
         bp.bicycle_type,bp.bicycle_brand,bp.bicycle_model,
         COALESCE(parts.selected_parts,0) AS selected_parts,
         COALESCE(parts.parts_total,0) AS parts_total,
-        COALESCE(savings.savings_total,0) AS savings_total,
+        COALESCE(changes.net_change,0) AS net_change,
         COALESCE(paid.paid_total,0) AS paid_total
      FROM projects p
      LEFT JOIN (
@@ -51,9 +57,9 @@ $stmt = $pdo->prepare(
         FROM project_build_parts GROUP BY project_id
      ) parts ON parts.project_id=p.project_id
      LEFT JOIN (
-        SELECT project_id,COALESCE(SUM(amount),0) AS savings_total
-        FROM savings_records WHERE user_id=? GROUP BY project_id
-     ) savings ON savings.project_id=p.project_id
+        SELECT project_id,COALESCE(SUM(CASE WHEN event_type='budget_increased' THEN amount WHEN event_type='budget_decreased' THEN -amount ELSE 0 END),0) AS net_change
+        FROM build_plan_history WHERE user_id=? AND project_id IS NOT NULL GROUP BY project_id
+     ) changes ON changes.project_id=p.project_id
      LEFT JOIN (
         SELECT project_id,COALESCE(SUM(CASE WHEN is_paid=1 THEN price ELSE 0 END),0) AS paid_total
         FROM project_build_parts GROUP BY project_id
@@ -81,7 +87,7 @@ $totalBudget=(float)$projectSummary['budget'];
 $plannedCost=(float)$partSummary['planned'];
 $totalSelectedParts=(int)$partSummary['parts'];
 $remainingBudget=$totalBudget-$plannedCost;
-$remainingSavings=max(0,$totalBudget-$totalSavings);
+$budgetBeforeAdjustments=max(0,$totalBudget-$assignedPlanBudgetChanges);
 
 require __DIR__ . '/includes/header.php';
 ?>
@@ -236,9 +242,9 @@ require __DIR__ . '/includes/header.php';
             <p id="dashboardCostNote">Combined cost of selected parts</p>
         </article>
         <article class="stat-card dashboard-dynamic-stat" data-stat-card>
-            <span id="dashboardSavingsLabel">Total Savings</span>
-            <h2 id="dashboardSavingsValue"><?= money($totalSavings) ?></h2>
-            <p id="dashboardSavingsNote">Savings recorded across all plans</p>
+            <span id="dashboardSavingsLabel">Net Budget Changes</span>
+            <h2 id="dashboardSavingsValue"><?= money($totalBudgetChanges) ?></h2>
+            <p id="dashboardSavingsNote">Total increases minus decreases across plans</p>
         </article>
     </section>
 
@@ -251,10 +257,10 @@ require __DIR__ . '/includes/header.php';
         </article>
 
         <article class="overview-card dashboard-dynamic-stat" data-stat-card>
-            <h3 id="dashboardSavingsGoalLabel">Remaining Savings Goal</h3>
-            <div class="overview-number" id="dashboardSavingsGoalValue"><?= money($remainingSavings) ?></div>
-            <p id="dashboardSavingsGoalNote">Combined budget less recorded savings</p>
-            <a href="<?= h(url('savings.php')) ?>">Track Savings →</a>
+            <h3 id="dashboardSavingsGoalLabel">Budget Before Adjustments</h3>
+            <div class="overview-number" id="dashboardSavingsGoalValue"><?= money($budgetBeforeAdjustments) ?></div>
+            <p id="dashboardSavingsGoalNote">Plan budgets before increases or decreases</p>
+            <a href="<?= h(url('budget-plan.php')) ?>">Manage Build Budgets →</a>
         </article>
 
         <article class="overview-card dashboard-dynamic-stat" data-stat-card>
@@ -321,7 +327,7 @@ require __DIR__ . '/includes/header.php';
                                         data-plan-budget="<?= h(number_format((float)$plan['budget_amount'],2,'.','')) ?>"
                                         data-plan-parts="<?= (int)$plan['selected_parts'] ?>"
                                         data-plan-cost="<?= h(number_format((float)$plan['parts_total'],2,'.','')) ?>"
-                                        data-plan-savings="<?= h(number_format((float)$plan['savings_total'],2,'.','')) ?>"
+                                        data-plan-budget-change="<?= h(number_format((float)$plan['net_change'],2,'.','')) ?>"
                                         data-plan-paid="<?= h(number_format((float)$plan['paid_total'],2,'.','')) ?>">
                                         <div class="dashboard-garage-plan-cost">
                                             <span>Estimated Selected Parts Cost</span>
@@ -355,7 +361,7 @@ require __DIR__ . '/includes/header.php';
                                 data-plan-budget="<?= h(number_format((float)$plan['budget_amount'],2,'.','')) ?>"
                                 data-plan-parts="<?= (int)$plan['selected_parts'] ?>"
                                 data-plan-cost="<?= h(number_format((float)$plan['parts_total'],2,'.','')) ?>"
-                                data-plan-savings="<?= h(number_format((float)$plan['savings_total'],2,'.','')) ?>"
+                                data-plan-budget-change="<?= h(number_format((float)$plan['net_change'],2,'.','')) ?>"
                                 data-plan-paid="<?= h(number_format((float)$plan['paid_total'],2,'.','')) ?>">
                                 <div class="dashboard-garage-plan-cost">
                                     <span><?= h($plan['build_name']) ?> · Estimated Selected Parts Cost</span>
@@ -411,7 +417,8 @@ require __DIR__ . '/includes/header.php';
         bicycles:<?= json_encode($totalBicycles) ?>,
         parts:<?= json_encode($totalSelectedParts) ?>,
         cost:<?= json_encode($plannedCost) ?>,
-        savings:<?= json_encode($totalSavings) ?>,
+        savings:<?= json_encode($totalBudgetChanges) ?>,
+        baseBudget:<?= json_encode($budgetBeforeAdjustments) ?>,
         paidParts:<?= json_encode($totalPaidParts) ?>
     };
 
@@ -462,7 +469,7 @@ require __DIR__ . '/includes/header.php';
         budgetLabel.textContent='Total Build Budget';
         costLabel.textContent='Planned Parts Cost';
         remainingLabel.textContent='Total Remaining Build Budget';
-        savingsGoalLabel.textContent='Remaining Savings Goal';
+        savingsGoalLabel.textContent='Budget Before Adjustments';
         partsLabel.textContent='Total Selected Components';
 
         updateStats({
@@ -472,15 +479,15 @@ require __DIR__ . '/includes/header.php';
             cost:money(allPlans.cost),
             savings:money(allPlans.savings),
             remaining:money(allPlans.budget-allPlans.cost),
-            savingsGoal:money(Math.max(0,allPlans.budget-allPlans.savings))
+            savingsGoal:money(allPlans.baseBudget)
         },{
             budget:'Combined budgets of all plans',
             bicycles:'Bicycles registered in your account',
             parts:'Components across all plans',
             cost:'Combined cost of selected parts',
-            savings:'Savings recorded across all plans',
+            savings:'Total increases minus decreases across plans',
             remaining:'Remaining budget across all plans',
-            savingsGoal:'Combined budget less recorded savings'
+            savingsGoal:'Plan budgets before increases or decreases'
         });
 
         updatePaidPartsSummary(allPlans.paidParts,allPlans.cost,false);
@@ -492,10 +499,10 @@ require __DIR__ . '/includes/header.php';
         var budget=parseFloat(plan.getAttribute('data-plan-budget'))||0;
         var parts=parseInt(plan.getAttribute('data-plan-parts'),10)||0;
         var cost=parseFloat(plan.getAttribute('data-plan-cost'))||0;
-        var savings=parseFloat(plan.getAttribute('data-plan-savings'))||0;
+        var savings=parseFloat(plan.getAttribute('data-plan-budget-change'))||0;
         var paid=parseFloat(plan.getAttribute('data-plan-paid'))||0;
         var remaining=budget-cost;
-        var savingsGoal=Math.max(0,budget-savings);
+        var savingsGoal=budget-savings;
 
         selectedPlan=plan;
 
@@ -513,7 +520,7 @@ require __DIR__ . '/includes/header.php';
         budgetLabel.textContent='Individual Build Budget';
         costLabel.textContent='Individual Parts Cost';
         remainingLabel.textContent='Individual Remaining Build Budget';
-        savingsGoalLabel.textContent='Individual Remaining Savings Goal';
+        savingsGoalLabel.textContent='Budget Before Adjustments';
         partsLabel.textContent='Selected Plan Components';
 
         updateStats({
@@ -529,9 +536,9 @@ require __DIR__ . '/includes/header.php';
             bicycles:bicycleId>0?'Bicycle linked to this plan':'This plan is not linked to a bicycle',
             parts:'Components in this plan',
             cost:'Total planned cost of this plan',
-            savings:'Savings recorded for this plan',
+            savings:'Net budget changes for this plan',
             remaining:budget>0?(remaining>=0?'Available build budget':'Over the planned build budget'):'No target budget assigned',
-            savingsGoal:budget>0?'This plan budget less its own savings':'No savings goal assigned'
+            savingsGoal:budget>0?'This plan budget before increases or decreases':'No plan budget assigned'
         });
 
         updatePaidPartsSummary(paid,cost,true);

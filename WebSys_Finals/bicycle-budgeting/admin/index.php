@@ -5,6 +5,7 @@ require_admin();
 
 $pageTitle = 'Reports';
 $pdo = require __DIR__ . '/../config/database.php';
+ensure_savings_budget_schema($pdo);
 
 $stmt = $pdo->query("SELECT COUNT(*) FROM users");
 $totalUsers = (int)$stmt->fetchColumn();
