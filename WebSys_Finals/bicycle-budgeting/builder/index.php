@@ -220,11 +220,6 @@ require __DIR__ . '/../includes/header.php';
                 <h2 id="modelTitle">Build your bicycle</h2>
                 <p>Assemble your bicycle one stage at a time. Choose a part to preview it on the 2D model.</p>
             </div>
-            <div class="builder-model-heading-actions">
-                <div class="builder-type-chip" id="selectedBikeType"></div>
-                <a class="builder-model-top-link" href="<?= h(url('bicycles.php')) ?>">My Builds</a>
-                <button type="button" class="builder-primary-button" id="modelSavePlan">Save Plan</button>
-            </div>
         </div>
 
         <div class="builder-workspace" data-guide="builder-model">
@@ -242,7 +237,7 @@ require __DIR__ . '/../includes/header.php';
                 </div>
                 <progress id="assemblyStageProgress" max="10" value="1" aria-label="Assembly stage progress">1 of 10</progress>
                 <div id="assemblyStageNavigation" class="assembly-stage-navigation" role="group" aria-label="Choose an assembly stage"></div>
-                <div id="assemblyComponentChoices" class="assembly-component-choices" role="group" aria-label="Choose a component to find parts"></div>
+                <div id="assemblyComponentChoices" class="assembly-component-choices" role="group" aria-label="Choose a component to find parts" data-guide="builder-component-list"></div>
             </section>
 
             <div class="builder-bike-panel">
@@ -320,12 +315,21 @@ require __DIR__ . '/../includes/header.php';
         <div class="builder-model-actions">
             <button type="button" class="builder-secondary-button" id="backToBikeType">← Previous</button>
             <p id="modelMessage" class="builder-message" role="status" aria-live="polite"></p>
-            <div class="builder-model-next-actions">
-                <button type="button" class="builder-secondary-button" id="assemblyPrevious" aria-label="Previous assembly stage">Previous Stage</button>
-                <button type="button" class="builder-primary-button" id="assemblyNext" aria-label="Next assembly stage" aria-describedby="assemblyStageSelectionStatus">Next Stage</button>
-            </div>
         </div>
     </section>
+
+    <div class="assembly-confirm-backdrop" id="assemblyConfirmBackdrop" hidden>
+        <section class="assembly-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="assemblyConfirmTitle" aria-describedby="assemblyConfirmMessage">
+            <div class="assembly-confirm-icon" aria-hidden="true">?</div>
+            <p class="builder-eyebrow">CONFIRM ASSEMBLY STEP</p>
+            <h3 id="assemblyConfirmTitle">Proceed to Frame?</h3>
+            <p id="assemblyConfirmMessage">Do you want to proceed to this assembly stage?</p>
+            <div class="assembly-confirm-actions">
+                <button type="button" class="builder-secondary-button" id="assemblyConfirmCancel">Cancel</button>
+                <button type="button" class="builder-primary-button" id="assemblyConfirmProceed">Proceed</button>
+            </div>
+        </section>
+    </div>
 
     <section class="builder-screen" id="step-search" data-step="search" hidden>
         <div class="builder-section-heading">

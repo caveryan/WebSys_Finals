@@ -66,22 +66,6 @@
             });
         }
 
-        var passwordToggles = document.querySelectorAll('[data-password-toggle]');
-        Array.prototype.forEach.call(passwordToggles, function (toggle) {
-            toggle.addEventListener('click', function () {
-                var inputId = toggle.getAttribute('data-password-toggle');
-                var input = document.getElementById(inputId);
-                if (!input) {
-                    return;
-                }
-
-                var shouldShow = input.type === 'password';
-                input.type = shouldShow ? 'text' : 'password';
-                toggle.textContent = shouldShow ? 'Hide' : 'Show';
-                toggle.setAttribute('aria-pressed', shouldShow ? 'true' : 'false');
-                toggle.setAttribute('aria-label', (shouldShow ? 'Hide ' : 'Show ') + toggle.getAttribute('data-password-label'));
-            });
-        });
     }
 
     if (document.readyState === 'loading') {

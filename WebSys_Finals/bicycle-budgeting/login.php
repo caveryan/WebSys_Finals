@@ -235,10 +235,11 @@ body.login-screen{background:#071c30}
                                 <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/>
                             </svg>
                             <input id="password" type="password" name="password" placeholder="Enter your password" autocomplete="current-password" required>
-                            <button type="button" class="login-password-toggle" id="togglePassword" aria-label="Show password">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <button type="button" class="login-password-toggle password-visibility-toggle" data-password-toggle="password" data-password-label="password" aria-pressed="false" aria-label="Hold to show password">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                                     <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/>
                                     <circle cx="12" cy="12" r="3"/>
+                                    <path class="password-eye-slash" d="m3 3 18 18"/>
                                 </svg>
                             </button>
                         </div>
@@ -272,20 +273,5 @@ body.login-screen{background:#071c30}
         </div>
     </div>
 </section>
-
-<script>
-(function() {
-    var toggle = document.getElementById('togglePassword');
-    var password = document.getElementById('password');
-
-    if (toggle && password) {
-        toggle.addEventListener('click', function() {
-            var show = password.type === 'password';
-            password.type = show ? 'text' : 'password';
-            toggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
-        });
-    }
-})();
-</script>
 
 <?php require __DIR__ . '/includes/footer.php'; ?>

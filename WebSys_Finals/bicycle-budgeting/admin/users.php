@@ -157,28 +157,29 @@ $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $users = $stmt->fetchAll();
 
-$stmt = $pdo->query("SELECT COUNT(*) FROM users");
-$totalUsers = (int)$stmt->fetchColumn();
-
-$stmt = $pdo->query("SELECT COUNT(*) FROM users WHERE role = 'admin'");
-$totalAdmins = (int)$stmt->fetchColumn();
-
-$stmt = $pdo->query("SELECT COUNT(*) FROM users WHERE role = 'user'");
-$totalRegularUsers = (int)$stmt->fetchColumn();
-
-$stmt = $pdo->query("SELECT COUNT(*) FROM users WHERE is_active = 1");
-$activeUsers = (int)$stmt->fetchColumn();
-
-$stmt = $pdo->query("SELECT COUNT(*) FROM users WHERE is_active = 0");
-$disabledUsers = (int)$stmt->fetchColumn();
+$stmt = $pdo->query("
+    SELECT COUNT(*) AS total_users,
+        COALESCE(SUM(CASE WHEN role = 'admin' THEN 1 ELSE 0 END), 0) AS total_admins,
+        COALESCE(SUM(CASE WHEN role = 'user' THEN 1 ELSE 0 END), 0) AS total_regular_users,
+        COALESCE(SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END), 0) AS active_users,
+        COALESCE(SUM(CASE WHEN is_active = 0 THEN 1 ELSE 0 END), 0) AS disabled_users
+    FROM users
+");
+$userStats = $stmt->fetch();
+$totalUsers = (int)$userStats['total_users'];
+$totalAdmins = (int)$userStats['total_admins'];
+$totalRegularUsers = (int)$userStats['total_regular_users'];
+$activeUsers = (int)$userStats['active_users'];
+$disabledUsers = (int)$userStats['disabled_users'];
 
 require __DIR__ . '/../includes/header.php';
 ?>
 
 <div class="page-header">
-    <div>
+    <div data-guide="admin-users-page">
         <h1>User Management</h1>
         <p>Manage registered accounts and control user access.</p>
+        <button type="button" class="user-guide-trigger" id="startUserGuide">ⓘ How to Use</button>
     </div>
 </div>
 
@@ -186,7 +187,7 @@ require __DIR__ . '/../includes/header.php';
     <div class="alert error"><?= h($error) ?></div>
 <?php endforeach; ?>
 
-<div class="dashboard-stats">
+<div class="dashboard-stats" data-guide="admin-users-summary">
     <div class="stat-card">
         <span>Total Users</span>
         <strong><?= number_format($totalUsers) ?></strong>
@@ -214,7 +215,7 @@ require __DIR__ . '/../includes/header.php';
         <h2>Registered Accounts</h2>
     </div>
 
-    <form method="get" class="search-form admin-table-filters">
+    <form method="get" class="search-form admin-table-filters" data-guide="admin-users-filters">
         <input type="search" name="search" value="<?= h($search) ?>" placeholder="Search name or email">
         <select name="role" aria-label="Filter by account type">
             <option value="">All account types</option>
@@ -233,7 +234,7 @@ require __DIR__ . '/../includes/header.php';
         <?php endif; ?>
     </form>
 
-    <div class="table-responsive">
+    <div class="table-responsive" data-guide="admin-users-table">
         <table class="data-table">
             <thead>
                 <tr>

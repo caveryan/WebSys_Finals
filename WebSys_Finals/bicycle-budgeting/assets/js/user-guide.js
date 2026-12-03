@@ -12,8 +12,9 @@ document.addEventListener('DOMContentLoaded', function () {
     var previousButton = document.getElementById('userGuidePrevious');
     var nextButton = document.getElementById('userGuideNext');
     var closeButton = document.getElementById('userGuideClose');
+    var dragHandle = panel ? panel.querySelector('.user-guide-panel-top') : null;
 
-    if (!panel || !backdrop || !title || !description || !targetHint || !count || !counter || !progress || !progressTrack || !previousButton || !nextButton || !closeButton) {
+    if (!panel || !backdrop || !title || !description || !targetHint || !count || !counter || !progress || !progressTrack || !previousButton || !nextButton || !closeButton || !dragHandle) {
         return;
     }
 
@@ -26,25 +27,24 @@ document.addEventListener('DOMContentLoaded', function () {
     ];
 
     var builderSteps = [
-        { target: '[data-guide="builder-existing-bike"]', screen: 'type', title: 'Choose an Existing Bicycle', text: 'Select a saved bicycle or leave this blank to start a new bicycle build.' },
         { target: '[data-guide="builder-bike-type"]', screen: 'type', title: 'Choose a Bicycle Type', text: 'Choose the type of bicycle. The available components depend on this selection.' },
         { target: '[data-guide="builder-details"]', screen: 'type', title: 'Enter Bicycle Details', text: 'Add a bicycle name, plan name, optional brand and model, and the budget for this build. Adjust a saved plan budget from Build Budget.' },
         { target: '[data-guide="builder-2d-model"]', screen: 'model', title: 'Select Parts on the 2D Bicycle', text: 'Choose a component by selecting its marker on the illustration or its matching item in the component list. Selected parts remain in your build.' },
-        { target: '[data-guide="builder-assembly-stages"]', screen: 'model', title: 'Optional Assembly Stages', text: 'Use these controls to browse assembly topics in any order. The assembly guide is optional and does not limit the five main Builder steps.' },
+        { target: '[data-guide="builder-assembly-stages"]', screen: 'model', title: 'Assembly Stages and Part Counts', text: 'Each stage shows how many parts are selected. Green stages are complete and can be opened directly; locked stages stay unavailable until their requirements are met.' },
         { target: '[data-guide="builder-component-list"]', screen: 'model', title: 'Choose a Component', text: 'Select any visible component here to search for compatible product listings. You can skip other components and return later.' },
         { target: '[data-guide="builder-search-keyword"]', screen: 'search', title: 'Search for a Part', text: 'Enter product keywords to search for a part for the component you selected.' },
         { target: '[data-guide="builder-search-filter"]', screen: 'search', title: 'Filter Your Search', text: 'Choose whether to filter by brand or maximum budget, then enter the matching filter value.' },
         { target: '[data-guide="builder-results"]', screen: 'search', title: 'Compare Search Results', text: 'Review product details and prices. Select a listing to review it before adding it to your build.' },
         { target: '[data-guide="builder-confirm-actions"]', screen: 'confirm', title: 'Confirm a Selected Part', text: 'After checking the product and any fit warnings, add it to your bicycle or cancel and choose another listing.' },
-        { target: '[data-guide="builder-review-summary"]', screen: 'review', title: 'Review Your Build', text: 'Check the bicycle type, plan budget, selected parts, estimated total, and remaining budget before saving.' },
-        { target: '[data-guide="builder-save"]', screen: 'review', title: 'Save Your Build', text: 'Save the new plan or update the existing plan. Required information is checked when you save.' }
+        { target: '[data-guide="builder-review-summary"]', screen: 'review', title: 'Review Your Build', text: 'Check the bicycle type, plan budget, selected parts, estimated total, and remaining budget before saving. Open Review Build from the build screen to reach this review.' },
+        { target: '[data-guide="builder-save"]', screen: 'review', title: 'Save Your Build', text: 'Save the new plan or update the existing plan here. Required information is checked when you save.' }
     ];
 
     var expensesSteps = [
         { target: '[data-guide="expenses-project"]', title: 'Choose a Build', text: 'Select the bicycle plan whose planned parts you want to manage.' },
         { target: '[data-guide="expenses-overview"]', title: 'Check Purchase Progress', text: 'See how many planned parts are paid for, the amount spent, and what remains planned.' },
         { target: '[data-guide="expenses-selection"]', title: 'Select Bought Parts', text: 'Select one part or several parts after you have bought them.' },
-        { target: '[data-guide="expenses-payment-actions"]', title: 'Update Payment Status', text: 'Mark selected parts as paid, or return them to planned if you need to correct a status.' },
+        { target: '[data-guide="expenses-payment-actions"]', title: 'Update Payment Status', text: 'Mark selected parts as paid when you buy them. A confirmation popup appears before the paid status is saved; cancel it to leave the parts unchanged. You can also return parts to planned.' },
         { target: '[data-guide="expenses-completion"]', title: 'Finish the Build', text: 'After every planned part is paid and you have assembled the bike, mark the build complete.' },
         { target: '[data-guide="expenses-history-link"]', title: 'Build History', text: 'Open the separate history page to review purchase activity, plan edits, and budget changes.' }
     ];
@@ -55,6 +55,7 @@ document.addEventListener('DOMContentLoaded', function () {
         { target: '[data-guide="savings-direction"]', title: 'Increase or Decrease', text: 'Choose whether this change adds to or reduces the selected plan budget.' },
         { target: '[data-guide="savings-amount"]', title: 'Enter the Change Amount', text: 'Enter a positive amount. A decrease cannot take the plan budget below zero.' },
         { target: '[data-guide="savings-notes"]', title: 'Add a Note', text: 'Optionally explain why the plan budget changed.' },
+        { target: '[data-guide="budget-update"]', title: 'Confirm the Budget Update', text: 'Choose Update Plan Budget to review a confirmation before saving. Cancel if you do not want to apply the change.' },
         { target: '[data-guide="budget-history-link"]', title: 'Review Build History', text: 'Open Build History to see and remove budget, plan, and purchase history entries.' }
     ];
 
@@ -63,17 +64,51 @@ document.addEventListener('DOMContentLoaded', function () {
         { target: '[data-guide="parts-purchases-link"]', title: 'Track Parts You Buy', text: 'Open Build Purchases to mark the parts in one of your saved plans as paid.' }
     ];
 
+    var adminReportsSteps = [
+        { target: '[data-guide="admin-reports-summary"]', title: 'System Overview', text: 'Review total users, bicycles, build plans, and the combined planned budget across the system.' },
+        { target: '[data-guide="admin-reports-recent-users"]', title: 'Recent Registrations', text: 'See the latest registered accounts and open User Management to review all users.' }
+    ];
+
+    var adminUsersSteps = [
+        { target: '[data-guide="admin-users-summary"]', title: 'Account Summary', text: 'Review totals for all users, administrators, regular users, active accounts, and disabled accounts.' },
+        { target: '[data-guide="admin-users-filters"]', title: 'Search and Filter Accounts', text: 'Search by name or email, then filter by account role or active status. Clear the filters to restore the full list.' },
+        { target: '[data-guide="admin-users-table"]', title: 'Manage Accounts', text: 'Review account details and use Disable, Enable, or Delete for other accounts. Each action asks for confirmation; your current account cannot be changed here.' }
+    ];
+
+    var adminBicyclesSteps = [
+        { target: '[data-guide="admin-bicycles-summary"]', title: 'Bicycle Summary', text: 'Review the total registered bicycles and the number of users who own bicycles.' },
+        { target: '[data-guide="admin-bicycles-search"]', title: 'Find a Bicycle', text: 'Search by bicycle name, type, brand, model, or owner. Clear the search to show all bicycles.' },
+        { target: '[data-guide="admin-bicycles-table"]', title: 'Browse Bicycle Records', text: 'Review bicycle details and owner information. Select a column heading to sort, then use pagination to browse more records.' }
+    ];
+
+    var adminBuildPlansSteps = [
+        { target: '[data-guide="admin-build-plans-summary"]', title: 'Build Plan Summary', text: 'Review the number of saved plans, combined planned budgets, and selected-part costs across all users.' },
+        { target: '[data-guide="admin-build-plans-filters"]', title: 'Find Build Plans', text: 'Search by build name, bicycle, or owner, and filter by plan status. Clear filters to restore the full list.' },
+        { target: '[data-guide="admin-build-plans-table"]', title: 'Review Plan Records', text: 'Compare each plan’s bicycle, owner, parts, cost, budget, status, and creation date. Sort columns or use pagination to browse records.' }
+    ];
+
     var isGaragePage = document.querySelector('[data-guide="garage-overview"]') !== null;
-    var isBuilderPage = document.querySelector('[data-guide="builder-existing-bike"]') !== null;
-    var isExpensesPage = document.querySelector('[data-guide="expenses-overview"]') !== null;
+    var isBuilderPage = document.getElementById('builderWizard') !== null;
+    var isExpensesPage = document.querySelector('[data-guide="expenses-project"]') !== null;
     var isSavingsPage = document.querySelector('[data-guide="savings-overview"]') !== null;
     var isPartsGuidePage = document.querySelector('[data-guide="parts-guide-grid"]') !== null;
+    var isAdminPage = document.body.classList.contains('admin-screen');
+    var isAdminReportsPage = document.querySelector('[data-guide="admin-reports-page"]') !== null;
+    var isAdminUsersPage = document.querySelector('[data-guide="admin-users-page"]') !== null;
+    var isAdminBicyclesPage = document.querySelector('[data-guide="admin-bicycles-page"]') !== null;
+    var isAdminBuildPlansPage = document.querySelector('[data-guide="admin-build-plans-page"]') !== null;
 
-    var steps = isGaragePage ? garageSteps :
+    var adminSteps = isAdminReportsPage ? adminReportsSteps :
+        (isAdminUsersPage ? adminUsersSteps :
+        (isAdminBicyclesPage ? adminBicyclesSteps :
+        (isAdminBuildPlansPage ? adminBuildPlansSteps : [])));
+
+    var steps = isAdminPage ? adminSteps :
+        (isGaragePage ? garageSteps :
         (isBuilderPage ? builderSteps :
         (isExpensesPage ? expensesSteps :
         (isSavingsPage ? savingsSteps :
-        (isPartsGuidePage ? partsGuideSteps : []))));
+        (isPartsGuidePage ? partsGuideSteps : [])))));
 
     if (!steps.length) {
         return;
@@ -85,6 +120,8 @@ document.addEventListener('DOMContentLoaded', function () {
     var originalScreen = null;
     var originalProgress = null;
     var builderChangedByUser = false;
+    var panelMovedByUser = false;
+    var panelDrag = null;
     var positionFrame = null;
     var observer = null;
     var builderObserver = null;
@@ -157,9 +194,8 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         var margin = 12;
-        var gap = 12;
-        var viewportWidth = document.documentElement.clientWidth;
-        var viewportHeight = Math.min(window.innerHeight, document.documentElement.clientHeight);
+        var viewportWidth = document.documentElement.clientWidth || window.innerWidth;
+        var viewportHeight = Math.min(window.innerHeight, document.documentElement.clientHeight || window.innerHeight);
         if (window.visualViewport) {
             viewportWidth = Math.min(viewportWidth, window.visualViewport.width);
             viewportHeight = Math.min(viewportHeight, window.visualViewport.height);
@@ -167,69 +203,65 @@ document.addEventListener('DOMContentLoaded', function () {
         panel.style.maxHeight = Math.max(0, viewportHeight - margin * 2) + 'px';
         panel.style.right = 'auto';
         panel.style.bottom = 'auto';
-        panel.style.left = margin + 'px';
-        panel.style.top = margin + 'px';
-
         var panelRect = panel.getBoundingClientRect();
-        var panelWidth = panelRect.width;
-        var panelHeight = panelRect.height;
-        var maxLeft = Math.max(margin, viewportWidth - panelWidth - margin);
-        var maxTop = Math.max(margin, viewportHeight - panelHeight - margin * 2);
-        var position = { left: maxLeft, top: maxTop };
-
-        if (highlightedElement && isVisible(highlightedElement)) {
-            var targetRect = highlightedElement.getBoundingClientRect();
-            var centeredLeft = targetRect.left + (targetRect.width - panelWidth) / 2;
-            var navigationRects = [];
-            Array.prototype.forEach.call(document.querySelectorAll('#mobileMenuToggle, #mobileMenuClose'), function (control) {
-                if (!isVisible(control)) {
-                    return;
-                }
-                var rect = control.getBoundingClientRect();
-                if (rect.right > 0 && rect.bottom > 0 && rect.left < viewportWidth && rect.top < viewportHeight) {
-                    navigationRects.push(rect);
-                }
-            });
-            var candidates = [
-                { left: centeredLeft, top: targetRect.bottom + gap },
-                { left: centeredLeft, top: targetRect.top - panelHeight - gap },
-                { left: targetRect.right + gap, top: targetRect.top + (targetRect.height - panelHeight) / 2 },
-                { left: targetRect.left - panelWidth - gap, top: targetRect.top + (targetRect.height - panelHeight) / 2 },
-                position
-            ];
-            var smallestNavigationOverlap = Infinity;
-            var smallestTargetOverlap = Infinity;
-
-            candidates.forEach(function (candidate) {
-                var left = clamp(candidate.left, margin, maxLeft);
-                var top = clamp(candidate.top, margin, maxTop);
-                var overlapWidth = Math.max(0, Math.min(left + panelWidth, targetRect.right) - Math.max(left, targetRect.left));
-                var overlapHeight = Math.max(0, Math.min(top + panelHeight, targetRect.bottom) - Math.max(top, targetRect.top));
-                var targetOverlap = overlapWidth * overlapHeight;
-                var navigationOverlap = 0;
-                navigationRects.forEach(function (rect) {
-                    var width = Math.max(0, Math.min(left + panelWidth, rect.right) - Math.max(left, rect.left));
-                    var height = Math.max(0, Math.min(top + panelHeight, rect.bottom) - Math.max(top, rect.top));
-                    navigationOverlap += width * height;
-                });
-
-                if (navigationOverlap < smallestNavigationOverlap ||
-                    (navigationOverlap === smallestNavigationOverlap && targetOverlap < smallestTargetOverlap)) {
-                    smallestNavigationOverlap = navigationOverlap;
-                    smallestTargetOverlap = targetOverlap;
-                    position = { left: left, top: top };
-                }
-            });
-        }
-
-        panel.style.left = clamp(position.left, margin, maxLeft) + 'px';
-        panel.style.top = clamp(position.top, margin, maxTop) + 'px';
+        var maxLeft = Math.max(margin, viewportWidth - panelRect.width - margin);
+        var maxTop = Math.max(margin, viewportHeight - panelRect.height - margin);
+        var left = panelMovedByUser ? parseFloat(panel.style.left) : maxLeft;
+        var top = panelMovedByUser ? parseFloat(panel.style.top) : maxTop;
+        panel.style.left = clamp(Number.isFinite(left) ? left : maxLeft, margin, maxLeft) + 'px';
+        panel.style.top = clamp(Number.isFinite(top) ? top : maxTop, margin, maxTop) + 'px';
     }
 
     function schedulePosition() {
         if (positionFrame === null && !panel.hidden) {
             positionFrame = window.requestAnimationFrame(positionPanel);
         }
+    }
+
+    function dragPanel(event) {
+        if (event.button !== 0 || event.target.closest('button')) {
+            return;
+        }
+
+        var rect = panel.getBoundingClientRect();
+        panelMovedByUser = true;
+        panel.style.right = 'auto';
+        panel.style.bottom = 'auto';
+        panelDrag = {
+            pointerId: event.pointerId,
+            offsetX: event.clientX - rect.left,
+            offsetY: event.clientY - rect.top
+        };
+        dragHandle.setPointerCapture(event.pointerId);
+        dragHandle.classList.add('is-dragging');
+        event.preventDefault();
+    }
+
+    function movePanel(event) {
+        if (!panelDrag || event.pointerId !== panelDrag.pointerId) {
+            return;
+        }
+
+        var margin = 12;
+        var rect = panel.getBoundingClientRect();
+        var viewportWidth = document.documentElement.clientWidth || window.innerWidth;
+        var viewportHeight = Math.min(window.innerHeight, document.documentElement.clientHeight || window.innerHeight);
+        if (window.visualViewport) {
+            viewportWidth = Math.min(viewportWidth, window.visualViewport.width);
+            viewportHeight = Math.min(viewportHeight, window.visualViewport.height);
+        }
+        var maxLeft = Math.max(margin, viewportWidth - rect.width - margin);
+        var maxTop = Math.max(margin, viewportHeight - rect.height - margin);
+        panel.style.left = clamp(event.clientX - panelDrag.offsetX, margin, maxLeft) + 'px';
+        panel.style.top = clamp(event.clientY - panelDrag.offsetY, margin, maxTop) + 'px';
+    }
+
+    function stopPanelDrag(event) {
+        if (!panelDrag || event.pointerId !== panelDrag.pointerId) {
+            return;
+        }
+        panelDrag = null;
+        dragHandle.classList.remove('is-dragging');
     }
 
     function showPendingMessage(step) {
@@ -390,6 +422,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function startGuide() {
+        panelMovedByUser = false;
         availableSteps = steps.filter(function (step) {
             return step.dynamic || step.waitForTarget || document.querySelector(step.target) !== null;
         });
@@ -424,6 +457,11 @@ document.addEventListener('DOMContentLoaded', function () {
     if (startButton) {
         startButton.addEventListener('click', startGuide);
     }
+
+    dragHandle.addEventListener('pointerdown', dragPanel);
+    dragHandle.addEventListener('pointermove', movePanel);
+    dragHandle.addEventListener('pointerup', stopPanelDrag);
+    dragHandle.addEventListener('pointercancel', stopPanelDrag);
 
     var mobileMenuToggle = document.getElementById('mobileMenuToggle');
     var mobileMenuClose = document.getElementById('mobileMenuClose');

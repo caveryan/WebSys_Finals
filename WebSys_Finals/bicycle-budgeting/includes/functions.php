@@ -1,4 +1,3 @@
-
 <?php
 require_once __DIR__ . '/../config/app.php';
 
@@ -28,6 +27,18 @@ function h($value)
 function money($amount)
 {
     return '₱' . number_format((float)(isset($amount) ? $amount : 0), 2);
+}
+
+function safe_http_url($value, $maxLength = null)
+{
+    $value = trim((string)$value);
+    if ($value === '' || !filter_var($value, FILTER_VALIDATE_URL)) return null;
+
+    $parts = parse_url($value);
+    if (!$parts || empty($parts['scheme']) || empty($parts['host'])) return null;
+    if (!in_array(strtolower($parts['scheme']), array('http', 'https'), true)) return null;
+
+    return $maxLength === null ? $value : substr($value, 0, (int)$maxLength);
 }
 
 function ensure_build_part_payment_schema($pdo)
@@ -205,11 +216,41 @@ function logged_in()
     return isset($_SESSION['user_id']) && (int)$_SESSION['user_id'] > 0;
 }
 
-function require_login()
+function require_login($jsonResponse = false)
 {
     if (!logged_in()) {
+        if ($jsonResponse) {
+            http_response_code(401);
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(array('success' => false, 'message' => 'Please log in again.'));
+            exit;
+        }
         redirect('login.php');
     }
+
+    $pdo = require __DIR__ . '/../config/database.php';
+    $stmt = $pdo->prepare('SELECT role, is_active FROM users WHERE user_id = ? LIMIT 1');
+    $stmt->execute(array(current_user_id()));
+    $account = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if (!$account || (int)$account['is_active'] !== 1) {
+        $_SESSION = array();
+        if (ini_get('session.use_cookies')) {
+            $params = session_get_cookie_params();
+            setcookie(session_name(), '', time() - 42000, $params['path'], $params['domain'], $params['secure'], $params['httponly']);
+        }
+        session_destroy();
+
+        if ($jsonResponse) {
+            http_response_code(401);
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(array('success' => false, 'message' => 'Please log in again.'));
+            exit;
+        }
+        redirect('login.php');
+    }
+
+    $_SESSION['user_role'] = $account['role'];
 }
 
 function current_user_role()

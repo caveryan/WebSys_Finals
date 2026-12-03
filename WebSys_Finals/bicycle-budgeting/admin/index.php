@@ -7,18 +7,17 @@ $pageTitle = 'Reports';
 $pdo = require __DIR__ . '/../config/database.php';
 ensure_savings_budget_schema($pdo);
 
-$stmt = $pdo->query("SELECT COUNT(*) FROM users");
-$totalUsers = (int)$stmt->fetchColumn();
-
-$stmt = $pdo->query("SELECT COUNT(*) FROM bicycles");
-$totalBicycles = (int)$stmt->fetchColumn();
-
 $stmt = $pdo->query("
-    SELECT COUNT(*) AS total_projects,
-           COALESCE(SUM(budget_amount), 0) AS total_budget
+    SELECT
+        (SELECT COUNT(*) FROM users) AS total_users,
+        (SELECT COUNT(*) FROM bicycles) AS total_bicycles,
+        COUNT(*) AS total_projects,
+        COALESCE(SUM(budget_amount), 0) AS total_budget
     FROM projects
 ");
-$projectStats = $stmt->fetch();
+$reportStats = $stmt->fetch();
+$totalUsers = (int)$reportStats['total_users'];
+$totalBicycles = (int)$reportStats['total_bicycles'];
 
 $stmt = $pdo->query("
     SELECT user_id, full_name, email, role, created_at
@@ -33,17 +32,18 @@ $currentPage = 'index.php';
 require __DIR__ . '/../includes/header.php';
 ?>
 
-<div class="admin-reports-page">
+<div class="admin-reports-page" data-guide="admin-reports-page">
     <div class="admin-page-heading">
         <div>
             <span class="admin-eyebrow">SYSTEM OVERVIEW</span>
             <h1>Reports</h1>
             <p>Monitor your Bicycle Budgeting System at a glance.</p>
+            <button type="button" class="user-guide-trigger" id="startUserGuide">ⓘ How to Use</button>
         </div>
         <div class="admin-heading-icon">▦</div>
     </div>
 
-    <div class="admin-report-grid">
+    <div class="admin-report-grid" data-guide="admin-reports-summary">
         <a href="<?= h(url('admin/users.php')) ?>" class="admin-report-card">
             <div class="admin-report-card-top">
                 <span class="admin-report-icon users-icon">♙</span>
@@ -72,7 +72,7 @@ require __DIR__ . '/../includes/header.php';
                 <span class="admin-report-arrow">↗</span>
             </div>
             <span class="admin-report-label">TOTAL BUILD PLANS</span>
-            <strong class="admin-report-number"><?= number_format((int)$projectStats['total_projects']) ?></strong>
+            <strong class="admin-report-number"><?= number_format((int)$reportStats['total_projects']) ?></strong>
             <span class="admin-report-description">Saved build plans from all users</span>
             <span class="admin-report-link">View All Build Plans <span>→</span></span>
         </a>
@@ -83,13 +83,13 @@ require __DIR__ . '/../includes/header.php';
                 <span class="admin-report-arrow">↗</span>
             </div>
             <span class="admin-report-label">TOTAL PLANNED BUDGET</span>
-            <strong class="admin-report-number admin-budget-number">₱<?= number_format((float)$projectStats['total_budget'], 2) ?></strong>
+            <strong class="admin-report-number admin-budget-number">₱<?= number_format((float)$reportStats['total_budget'], 2) ?></strong>
             <span class="admin-report-description">Combined planned budget of all users</span>
             <span class="admin-report-link">View Budget Details <span>→</span></span>
         </a>
     </div>
 
-    <section class="admin-recent-panel">
+    <section class="admin-recent-panel" data-guide="admin-reports-recent-users">
         <div class="admin-panel-heading">
             <div>
                 <span class="admin-eyebrow">LATEST ACTIVITY</span>

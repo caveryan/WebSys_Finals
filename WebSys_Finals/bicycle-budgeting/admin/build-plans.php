@@ -112,31 +112,28 @@ $buildPlans = $stmt->fetchAll();
 $stmt = $pdo->query("
     SELECT
         COUNT(*) AS total_plans,
-        COALESCE(SUM(budget_amount), 0) AS total_budget
+        COALESCE(SUM(budget_amount), 0) AS total_budget,
+        (SELECT COALESCE(SUM(price), 0) FROM project_build_parts) AS total_parts_cost
     FROM projects
 ");
 $summary = $stmt->fetch();
-
-$stmt = $pdo->query("
-    SELECT COALESCE(SUM(price), 0)
-    FROM project_build_parts
-");
-$totalPartsCost = (float)$stmt->fetchColumn();
+$totalPartsCost = (float)$summary['total_parts_cost'];
 
 require __DIR__ . '/../includes/header.php';
 ?>
 
-<div class="admin-reports-page admin-build-plans-page">
+<div class="admin-reports-page admin-build-plans-page" data-guide="admin-build-plans-page">
     <div class="admin-page-heading">
         <div>
             <span class="admin-eyebrow">SYSTEM RECORDS</span>
             <h1>All Build Plans</h1>
             <p>View build plans and budget information from all registered users.</p>
+            <button type="button" class="user-guide-trigger" id="startUserGuide">ⓘ How to Use</button>
         </div>
         <div class="admin-heading-icon">▤</div>
     </div>
 
-    <div class="admin-report-grid">
+    <div class="admin-report-grid" data-guide="admin-build-plans-summary">
         <div class="admin-report-card">
             <div class="admin-report-card-top">
                 <span class="admin-report-icon plans-icon">▤</span>
@@ -180,7 +177,7 @@ require __DIR__ . '/../includes/header.php';
             </div>
         </div>
 
-        <form method="GET" action="<?= h(url('admin/build-plans.php')) ?>" class="admin-bicycle-search admin-table-filters">
+        <form method="GET" action="<?= h(url('admin/build-plans.php')) ?>" class="admin-bicycle-search admin-table-filters" data-guide="admin-build-plans-filters">
             <input
                 type="text"
                 name="search"
@@ -200,7 +197,7 @@ require __DIR__ . '/../includes/header.php';
             <?php endif; ?>
         </form>
 
-        <div class="table-responsive">
+        <div class="table-responsive" data-guide="admin-build-plans-table">
             <table class="data-table admin-recent-table">
                 <thead>
                     <tr>

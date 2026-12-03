@@ -80,6 +80,7 @@ require __DIR__ . '/includes/header.php';
 .register-field.full{grid-column:1/-1}
 .register-field label{display:block;margin-bottom:9px;color:#a5e5e9;font-size:13px;font-weight:700}
 .register-field input{width:100%;height:44px;padding:0 12px;border:1px solid rgba(8,185,208,.28);border-radius:9px;outline:none;background:rgba(5,28,47,.62);color:#d5f1f4;font-size:14px;box-sizing:border-box;transition:.2s}
+.register-password-field input{padding-right:54px}
 .register-field input:focus{border-color:#08c5d8;box-shadow:0 0 0 3px rgba(8,185,208,.13)}
 .register-field input::placeholder{color:#78aeb9}
 .register-submit{grid-column:1/-1;width:100%;height:44px;margin-top:5px;border:0;border-radius:9px;background:#08b9d0;color:#082d43;font-size:15px;font-weight:800;cursor:pointer;transition:.2s}
@@ -127,12 +128,30 @@ require __DIR__ . '/includes/header.php';
 
             <div class="register-field">
                 <label for="password">Password</label>
-                <input id="password" type="password" name="password" placeholder="At least 8 characters" required minlength="8" autocomplete="new-password">
+                <div class="register-password-field">
+                    <input id="password" type="password" name="password" placeholder="At least 8 characters" required minlength="8" autocomplete="new-password">
+                    <button type="button" class="password-visibility-toggle" data-password-toggle="password" data-password-label="password" aria-pressed="false" aria-label="Hold to show password">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/>
+                            <circle cx="12" cy="12" r="3"/>
+                            <path class="password-eye-slash" d="m3 3 18 18"/>
+                        </svg>
+                    </button>
+                </div>
             </div>
 
             <div class="register-field">
                 <label for="confirm_password">Confirm Password</label>
-                <input id="confirm_password" type="password" name="confirm_password" placeholder="Re-enter password" required minlength="8" autocomplete="new-password">
+                <div class="register-password-field">
+                    <input id="confirm_password" type="password" name="confirm_password" placeholder="Re-enter password" required minlength="8" autocomplete="new-password">
+                    <button type="button" class="password-visibility-toggle" data-password-toggle="confirm_password" data-password-label="password confirmation" aria-pressed="false" aria-label="Hold to show password confirmation">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/>
+                            <circle cx="12" cy="12" r="3"/>
+                            <path class="password-eye-slash" d="m3 3 18 18"/>
+                        </svg>
+                    </button>
+                </div>
             </div>
 
             <button class="register-submit" type="submit">Create Account</button>

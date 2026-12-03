@@ -84,16 +84,17 @@ $ownersCount = (int)$stmt->fetchColumn();
 require __DIR__ . '/../includes/header.php';
 ?>
 
-<div class="admin-reports-page">
+<div class="admin-reports-page" data-guide="admin-bicycles-page">
     <div class="admin-page-heading">
         <div>
             <span class="admin-eyebrow">SYSTEM RECORDS</span>
             <h1>All Bicycles</h1>
+            <button type="button" class="user-guide-trigger" id="startUserGuide">ⓘ How to Use</button>
         </div>
         <div class="admin-heading-icon">🚲</div>
     </div>
 
-    <div class="admin-report-grid">
+    <div class="admin-report-grid" data-guide="admin-bicycles-summary">
         <div class="admin-report-card">
             <div class="admin-report-card-top">
                 <span class="admin-report-icon bicycles-icon">🚲</span>
@@ -125,7 +126,7 @@ require __DIR__ . '/../includes/header.php';
             </div>
         </div>
 
-        <form method="GET" action="<?= h(url('admin/bicycles.php')) ?>" class="admin-bicycle-search">
+        <form method="GET" action="<?= h(url('admin/bicycles.php')) ?>" class="admin-bicycle-search" data-guide="admin-bicycles-search">
             <input
                 type="text"
                 name="search"
@@ -139,7 +140,7 @@ require __DIR__ . '/../includes/header.php';
             <?php endif; ?>
         </form>
 
-        <div class="table-responsive">
+        <div class="table-responsive" data-guide="admin-bicycles-table">
             <table class="data-table admin-recent-table">
                 <thead>
                     <tr>

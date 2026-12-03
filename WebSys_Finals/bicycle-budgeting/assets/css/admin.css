@@ -2328,3 +2328,36 @@
         width:100%;
     }
 }
+
+.admin-screen .admin-report-grid,
+.admin-screen .dashboard-stats{
+    align-items:start;
+}
+
+.admin-screen .admin-report-card{
+    min-height:0;
+    align-self:start;
+}
+
+.admin-screen .dashboard-stats .stat-card{
+    min-height:0;
+    align-self:start;
+}
+
+.admin-screen .admin-app-shell .sidebar .admin-mega-grid{
+    align-items:start!important;
+}
+
+.admin-screen .admin-app-shell .sidebar .admin-mega-card{
+    min-height:0!important;
+    align-self:start;
+}
+
+.admin-screen .admin-app-shell #appSidebar .admin-mega-grid{
+    align-items:start!important;
+}
+
+.admin-screen .admin-app-shell #appSidebar .admin-mega-card{
+    min-height:0!important;
+    align-self:start!important;
+}

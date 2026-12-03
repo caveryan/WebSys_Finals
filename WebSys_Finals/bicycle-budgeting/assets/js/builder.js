@@ -1,3 +1,4 @@
+
 document.addEventListener('DOMContentLoaded', () => {
     const config = window.BICYCLE_BUILDER || {};
     const initial = config.initial || {};
@@ -179,7 +180,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         setText('typeMessage', '');
         setText('modelTitle', `Build your ${type}`);
-        setText('selectedBikeType', type);
         setText('bikeSelectionStatus', 'Selected: ' + type);
         const selectButton = $('confirmBikeType');
         if (selectButton) selectButton.textContent = 'Selected ✓';
@@ -369,7 +369,7 @@ document.addEventListener('DOMContentLoaded', () => {
         };
     }
     function isAssemblyStageComplete(stage, stages = allowedAssemblyStages()) {
-        if (stage.id === 'frame' && !hasValidFrameSelection()) return false;
+        if (stage.id !== 'frame' && !hasValidFrameSelection()) return false;
         const issues = getAssemblyStageIssues(stage, stages);
         return !issues.missing.length && !issues.incompatible.length;
     }
@@ -390,17 +390,20 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
         if (targetIndex > currentIndex) {
-            if (targetIndex !== currentIndex + 1) {
-                setText('modelMessage', 'Complete the current stage and use Next to move through the assembly in order.');
+            const targetComplete = isAssemblyStageComplete(stages[targetIndex], stages);
+            if (targetIndex !== currentIndex + 1 && !targetComplete) {
+                setText('modelMessage', 'Complete the earlier stages in order or choose a completed stage.');
                 return;
             }
-            const currentStage = stages[currentIndex];
-            const issues = getAssemblyStageIssues(currentStage, stages);
-            if (issues.missing.length || issues.incompatible.length) {
-                const messages = issues.missing.map(key => 'Select ' + (components[key] || key));
-                issues.incompatible.forEach(key => messages.push('Replace ' + (components[key] || key) + ' with a compatible part'));
-                setText('modelMessage', messages.join('. ') + ' before continuing to ' + stages[targetIndex].label + '.');
-                return;
+            if (!targetComplete) {
+                const currentStage = stages[currentIndex];
+                const issues = getAssemblyStageIssues(currentStage, stages);
+                if (issues.missing.length || issues.incompatible.length) {
+                    const messages = issues.missing.map(key => 'Select ' + (components[key] || key));
+                    issues.incompatible.forEach(key => messages.push('Replace ' + (components[key] || key) + ' with a compatible part'));
+                    setText('modelMessage', messages.join('. ') + ' before continuing to ' + stages[targetIndex].label + '.');
+                    return;
+                }
             }
         }
         assemblyStageId = stageId;
@@ -437,11 +440,13 @@ document.addEventListener('DOMContentLoaded', () => {
             stageIndex = 0;
             assemblyStageId = stages[0].id;
         }
-        for (let index = 0; index < stageIndex; index += 1) {
-            if (!isAssemblyStageComplete(stages[index])) {
-                stageIndex = index;
-                assemblyStageId = stages[index].id;
-                break;
+        if (!isAssemblyStageComplete(stages[stageIndex], stages)) {
+            for (let index = 0; index < stageIndex; index += 1) {
+                if (!isAssemblyStageComplete(stages[index], stages)) {
+                    stageIndex = index;
+                    assemblyStageId = stages[index].id;
+                    break;
+                }
             }
         }
         const stage = stages[stageIndex];
@@ -471,14 +476,6 @@ document.addEventListener('DOMContentLoaded', () => {
             progress.value = completedStages;
             progress.setAttribute('aria-valuetext', `Stage ${stageIndex + 1} of ${stages.length}: ${stage.label}`);
         }
-        const previous = $('assemblyPrevious');
-        const next = $('assemblyNext');
-        if (previous) previous.disabled = stageIndex === 0;
-        if (next) {
-            next.disabled = stageIndex === stages.length - 1 || !isAssemblyStageComplete(stage, stages);
-            next.title = requirementStatus;
-            next.setAttribute('aria-describedby', 'assemblyStageSelectionStatus');
-        }
         const allowed = new Set(allowedComponents());
         const visibleComponents = new Set(stage.components);
         const navigation = $('assemblyStageNavigation');
@@ -488,7 +485,18 @@ document.addEventListener('DOMContentLoaded', () => {
                 const button = document.createElement('button');
                 button.type = 'button';
                 button.className = 'assembly-stage-chip';
-                button.textContent = `${index + 1}. ${item.label}`;
+                const number = document.createElement('span');
+                number.className = 'assembly-stage-number';
+                number.textContent = String(index + 1);
+                const label = document.createElement('span');
+                label.className = 'assembly-stage-label';
+                label.textContent = item.label;
+                const selectedCount = item.components.filter(hasValidComponentSelection).length;
+                const selectionCount = document.createElement('span');
+                selectionCount.className = 'assembly-stage-selection-count';
+                selectionCount.textContent = `${selectedCount}/${item.components.length} parts`;
+                button.classList.toggle('has-selections', selectedCount > 0);
+                button.append(number, label, selectionCount);
                 const itemIssues = getAssemblyStageIssues(item, stages);
                 const complete = isAssemblyStageComplete(item, stages);
                 const stageStatus = !item.required.length
@@ -498,11 +506,12 @@ document.addEventListener('DOMContentLoaded', () => {
                         : itemIssues.incompatible.length
                             ? 'compatibility needs correction'
                             : 'required components missing';
-                button.setAttribute('aria-label', 'Stage ' + (index + 1) + ': ' + item.label + ', ' + stageStatus);
+                button.setAttribute('aria-label', 'Stage ' + (index + 1) + ': ' + item.label + ', ' +
+                    selectedCount + ' of ' + item.components.length + ' parts selected, ' + stageStatus);
                 const currentStage = stages[stageIndex];
                 const lockedForFrame = index > 0 && !hasValidFrameSelection();
-                const lockedForOrder = index > stageIndex + 1;
-                const lockedForSelection = index === stageIndex + 1 && !isAssemblyStageComplete(currentStage, stages);
+                const lockedForOrder = !complete && index > stageIndex + 1;
+                const lockedForSelection = !complete && index === stageIndex + 1 && !isAssemblyStageComplete(currentStage, stages);
                 if (lockedForFrame || lockedForOrder || lockedForSelection) {
                     button.disabled = true;
                     button.title = lockedForFrame
@@ -613,7 +622,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         Object.keys(components).forEach(key => {
             const selected = Boolean(draft[key]);
-        document.querySelectorAll(`.bike-part-marker[data-component="${key}"]`).forEach(node => {
+            document.querySelectorAll(`.bike-part-marker[data-component="${key}"]`).forEach(node => {
                 node.classList.toggle('has-part', selected);
                 node.classList.toggle('is-previewed', key === previewedComponentKey);
             });
@@ -706,6 +715,10 @@ document.addEventListener('DOMContentLoaded', () => {
             setText('modelMessage', message);
             return;
         }
+
+        // Native localhost confirmation for every component selected in Step 2.
+        if (!window.confirm('Do you want to proceed to Step 3?')) return;
+
         prepareComponentSearch(key);
         showStep('search');
         searchMarketplace(false);
@@ -814,13 +827,15 @@ document.addEventListener('DOMContentLoaded', () => {
         const price = document.createElement('strong');
         price.className = 'live-product-price';
         price.textContent = money(product.price);
+        const marketplace = document.createElement('p');
+        marketplace.textContent = `Marketplace: ${product.source || 'Lazada'}`;
         const seller = document.createElement('p');
         seller.textContent = `Seller: ${product.seller_name || 'Marketplace seller'}`;
         const brand = document.createElement('p');
         brand.textContent = product.brand && product.brand !== 'No Brand'
             ? `Brand: ${product.brand}`
             : 'Brand not provided';
-        details.append(title, price, seller, brand, productFitSummary(product));
+        details.append(title, price, marketplace, seller, brand, productFitSummary(product));
         if (Number(product.rating || 0) > 0) {
             const rating = document.createElement('p');
             rating.textContent = `Rating: ${Number(product.rating).toFixed(1)} / 5${product.review_count ? ` · ${product.review_count} review(s)` : ''}`;
@@ -900,6 +915,10 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!response.ok || !data.success) {
                 throw new Error(data.message || 'Marketplace search failed.');
             }
+            const warnings = Array.isArray(data.warnings)
+                ? data.warnings.filter(warning => typeof warning === 'string')
+                : [];
+            const warningText = warnings.length ? ` ${warnings.join(' ')}` : '';
             let products = Array.isArray(data.products) ? data.products : [];
             const brandValue = searchParams?.get('brand') || '';
             const budgetLimit = searchParams?.get('max_budget') || '';
@@ -928,13 +947,13 @@ document.addEventListener('DOMContentLoaded', () => {
             searchPage = Number(data.page || params.get('page') || 1);
             renderSearchProducts();
             if (!searchProducts.length) {
-                $('builderMessage').textContent = 'No matching listings found. Try a different keyword, brand, or budget.';
+                $('builderMessage').textContent = `No matching listings found. Try a different keyword, brand, or budget.${warningText}`;
                 loadMoreButton.hidden = true;
             } else if (append && products.length === 0) {
-                $('builderMessage').textContent = `No more listings were returned. ${searchProducts.length} listing(s) are shown.`;
+                $('builderMessage').textContent = `No more listings were returned. ${searchProducts.length} listing(s) are shown.${warningText}`;
                 loadMoreButton.hidden = true;
             } else {
-                $('builderMessage').textContent = `${searchProducts.length} listing(s) loaded. Prices are estimates from marketplace listings.`;
+                $('builderMessage').textContent = `${searchProducts.length} listing(s) loaded. Prices are shown in PHP; foreign-currency listings use the latest available rate. Shipping and import costs may differ.${warningText}`;
                 loadMoreButton.hidden = products.length === 0;
             }
         } catch (error) {
@@ -1162,16 +1181,6 @@ document.addEventListener('DOMContentLoaded', () => {
     $('confirmBikeType').addEventListener('click', () => setBikeType(previewBikeType));
 
     document.addEventListener('builder:model-rendered', () => updateSummary());
-    $('assemblyPrevious').addEventListener('click', () => {
-        const stages = allowedAssemblyStages();
-        const index = stages.findIndex(stage => stage.id === assemblyStageId);
-        if (index > 0) setAssemblyStage(stages[index - 1].id);
-    });
-    $('assemblyNext').addEventListener('click', () => {
-        const stages = allowedAssemblyStages();
-        const index = stages.findIndex(stage => stage.id === assemblyStageId);
-        if (index >= 0 && index < stages.length - 1) setAssemblyStage(stages[index + 1].id);
-    });
     $('toBikeModel').addEventListener('click', () => {
         const budgetField = $('targetBudget');
         if (!budgetField.checkValidity()) {
@@ -1241,11 +1250,6 @@ document.addEventListener('DOMContentLoaded', () => {
         showStep('review');
     });
     $('backToBikeType').addEventListener('click', () => showStep('type'));
-    $('modelSavePlan').addEventListener('click', () => {
-        renderReview();
-        saveDraftLocally();
-        showStep('review');
-    });
     $('backToModelFromReview').addEventListener('click', () => showStep('model'));
     $('savePlanButton').addEventListener('click', savePlan);
     $('cancelEditButton').addEventListener('click', () => {

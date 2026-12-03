@@ -101,7 +101,7 @@ require __DIR__ . '/includes/header.php';
         <p>Create a bike plan in the Bicycle Builder before adjusting its budget.</p>
         <a class="btn" href="<?= h(url('builder/index.php')) ?>">Open Bicycle Builder</a>
     <?php else: ?>
-        <form method="post" class="form-grid">
+        <form method="post" class="form-grid" onsubmit="return confirm('Are you sure you want to update this plan budget?');">
             <input type="hidden" name="csrf_token" value="<?= h(csrf_token()) ?>">
             <div class="form-group" data-guide="savings-project">
                 <label for="budgetPlan">Bike Plan</label>
@@ -127,7 +127,7 @@ require __DIR__ . '/includes/header.php';
                 <label for="budgetNotes">Note (optional)</label>
                 <input id="budgetNotes" name="notes" maxlength="500" value="<?= h(isset($_POST['notes']) ? $_POST['notes'] : '') ?>" placeholder="Example: Added money to the frame budget">
             </div>
-            <button class="btn" type="submit">Update Plan Budget</button>
+            <button class="btn" type="submit" data-guide="budget-update">Update Plan Budget</button>
         </form>
     <?php endif; ?>
 </section>

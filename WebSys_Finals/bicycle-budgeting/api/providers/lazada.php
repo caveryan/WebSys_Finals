@@ -15,7 +15,7 @@ function lazada_search_products($settings, $keyword, $page = 1)
     if ($baseUrl === '' || $apiKey === '') {
         return array(
             'success' => false,
-            'message' => 'Scrappa is not configured. Check config/marketplace.php.'
+            'message' => 'Scrappa is not configured. Set SCRAPPA_API_KEY in the PHP environment or config/marketplace.local.php.'
         );
     }
 

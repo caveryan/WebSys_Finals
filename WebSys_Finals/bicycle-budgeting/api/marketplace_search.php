@@ -1,10 +1,14 @@
 <?php
 
+require_once __DIR__ . '/../includes/functions.php';
 header('Content-Type: application/json; charset=utf-8');
+require_login(true);
 
 $config = require __DIR__ . '/../config/marketplace.php';
 
 require_once __DIR__ . '/providers/lazada.php';
+require_once __DIR__ . '/providers/amazon.php';
+require_once __DIR__ . '/providers/currency.php';
 
 $keyword = trim((string)(isset($_GET['q']) ? $_GET['q'] : ''));
 $brandFilter = trim((string)(isset($_GET['brand']) ? $_GET['brand'] : ''));
@@ -79,28 +83,52 @@ try {
     }
 
     $settings = isset($config['lazada']) ? $config['lazada'] : array();
-
-    $result = lazada_search_products(
-        $settings,
-        $searchKeyword,
-        $page
+    $providerResults = array(
+        'Lazada' => lazada_search_products($settings, $searchKeyword, $page),
+        'Amazon' => amazon_search_products($settings, $searchKeyword, $page)
     );
+    $providerFailures = 0;
+    $warnings = array();
+    $items = array();
 
-    if (empty($result['success'])) {
-        echo json_encode(
-            $result,
-            JSON_UNESCAPED_SLASHES
-        );
+    foreach ($providerResults as $source => $providerResult) {
+        if (empty($providerResult['success'])) {
+            $providerFailures++;
+            $warnings[] = $source . ' search failed: ' . (
+                isset($providerResult['message'])
+                    ? $providerResult['message']
+                    : 'No results were returned.'
+            );
+            continue;
+        }
+
+        foreach (isset($providerResult['products']) ? $providerResult['products'] : array() as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+
+            if (!isset($item['currency']) && isset($providerResult['currency'])) {
+                $item['currency'] = $providerResult['currency'];
+            }
+            $item['source'] = $source;
+            $items[] = $item;
+        }
+    }
+
+    if ($providerFailures === count($providerResults)) {
+        http_response_code(502);
+        echo json_encode(array(
+            'success' => false,
+            'message' => implode(' ', $warnings)
+        ), JSON_UNESCAPED_SLASHES);
         exit;
     }
 
     $products = array();
+    $conversionFailures = array();
+    $convertedProductCount = 0;
 
-    foreach (isset($result['products']) ? $result['products'] : array() as $item) {
-        if (!is_array($item)) {
-            continue;
-        }
-
+    foreach ($items as $item) {
         $seller = isset($item['seller']) ? $item['seller'] : array();
         $badges = isset($item['badges']) ? $item['badges'] : array();
 
@@ -114,9 +142,33 @@ try {
             'Unnamed product'
         );
 
+        $currency = marketplace_currency_code(
+            marketplace_value(isset($item['currency']) ? $item['currency'] : 'PHP', 'PHP')
+        );
+        if ($currency === '') {
+            $currency = 'PHP';
+        }
+
         $price = marketplace_price(
             isset($item['price']) ? $item['price'] : 0
         );
+        $originalPrice = isset($item['original_price']) && $item['original_price'] !== ''
+            ? marketplace_price($item['original_price'])
+            : null;
+
+        if ($currency !== 'PHP') {
+            $rate = marketplace_currency_rate_to_php($currency);
+            if ($rate === false) {
+                $conversionFailures[$currency] = true;
+                continue;
+            }
+
+            $price = round($price * $rate, 2);
+            if ($originalPrice !== null) {
+                $originalPrice = round($originalPrice * $rate, 2);
+            }
+        }
+        $convertedProductCount++;
 
         if ($maxBudget !== null && ($price <= 0 || $price > $maxBudget)) {
             continue;
@@ -154,9 +206,9 @@ try {
             'image' => marketplace_value(isset($item['image']) ? $item['image'] : ''),
             'images' => isset($item['images']) && is_array($item['images']) ? $item['images'] : array(),
             'price' => $price,
-            'original_price' => isset($item['original_price']) ? marketplace_price($item['original_price']) : null,
+            'original_price' => $originalPrice,
             'discount_percent' => isset($item['discount_percent']) ? $item['discount_percent'] : null,
-            'currency' => isset($item['currency']) ? $item['currency'] : 'PHP',
+            'currency' => 'PHP',
             'rating' => isset($item['rating']) ? $item['rating'] : null,
             'review_count' => (int)(isset($item['review_count']) ? $item['review_count'] : 0),
             'sold_count' => (int)(isset($item['sold_count']) ? $item['sold_count'] : 0),
@@ -166,7 +218,7 @@ try {
             'location' => marketplace_value(isset($item['location']) ? $item['location'] : ''),
             'in_stock' => !empty($item['in_stock']),
             'url' => marketplace_value(isset($item['url']) ? $item['url'] : ''),
-            'source' => 'Lazada',
+            'source' => marketplace_value(isset($item['source']) ? $item['source'] : '', 'Lazada'),
             'lazmall' => !empty($badges['lazmall']),
             'free_shipping' => !empty($badges['free_shipping']),
             'flash_sale' => !empty($badges['flash_sale']),
@@ -175,12 +227,27 @@ try {
         );
     }
 
+    if (!empty($conversionFailures)) {
+        $currencies = implode(', ', array_keys($conversionFailures));
+        $warnings[] = 'Some ' . $currencies . ' listings could not be converted to PHP and were omitted.';
+
+        if ($convertedProductCount === 0 && !empty($items)) {
+            http_response_code(502);
+            echo json_encode(array(
+                'success' => false,
+                'message' => 'Could not convert marketplace prices to Philippine pesos. Please try again.'
+            ), JSON_UNESCAPED_SLASHES);
+            exit;
+        }
+    }
+
     echo json_encode(array(
         'success' => true,
-        'query' => isset($result['query']) ? $result['query'] : $searchKeyword,
-        'currency' => isset($result['currency']) ? $result['currency'] : 'PHP',
+        'query' => $searchKeyword,
+        'currency' => 'PHP',
         'page' => $page,
         'count' => count($products),
+        'warnings' => $warnings,
         'products' => $products
     ), JSON_UNESCAPED_SLASHES);
 
@@ -191,6 +258,6 @@ try {
 
     echo json_encode(array(
         'success' => false,
-        'message' => 'An error occurred while searching Lazada.'
+        'message' => 'An error occurred while searching marketplace listings.'
     ));
 }

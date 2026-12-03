@@ -14,29 +14,25 @@ $stmt = $pdo->prepare("SELECT COUNT(*) AS plans,COALESCE(SUM(budget_amount),0) A
 $stmt->execute(array($userId));
 $projectSummary = $stmt->fetch();
 
-$stmt = $pdo->prepare("SELECT COUNT(*) AS parts,COALESCE(SUM(pbp.price),0) AS planned FROM project_build_parts pbp INNER JOIN projects p ON p.project_id=pbp.project_id WHERE p.user_id=?");
+$stmt = $pdo->prepare("SELECT COUNT(*) AS parts,COALESCE(SUM(pbp.price),0) AS planned,
+    COALESCE(SUM(CASE WHEN pbp.is_paid=1 THEN pbp.price ELSE 0 END),0) AS paid
+    FROM project_build_parts pbp INNER JOIN projects p ON p.project_id=pbp.project_id WHERE p.user_id=?");
 $stmt->execute(array($userId));
 $partSummary = $stmt->fetch();
 
-$stmt = $pdo->prepare("SELECT COALESCE(SUM(CASE WHEN event_type='budget_increased' THEN amount WHEN event_type='budget_decreased' THEN -amount ELSE 0 END),0) FROM build_plan_history WHERE user_id=?");
+$stmt = $pdo->prepare("SELECT
+    COALESCE(SUM(CASE WHEN event_type='budget_increased' THEN amount WHEN event_type='budget_decreased' THEN -amount ELSE 0 END),0) AS total_changes,
+    COALESCE(SUM(CASE WHEN project_id IS NOT NULL AND event_type='budget_increased' THEN amount WHEN project_id IS NOT NULL AND event_type='budget_decreased' THEN -amount ELSE 0 END),0) AS assigned_changes
+    FROM build_plan_history WHERE user_id=?");
 $stmt->execute(array($userId));
-$totalBudgetChanges = (float)$stmt->fetchColumn();
-
-$stmt = $pdo->prepare("SELECT COALESCE(SUM(CASE WHEN event_type='budget_increased' THEN amount WHEN event_type='budget_decreased' THEN -amount ELSE 0 END),0) FROM build_plan_history WHERE user_id=? AND project_id IS NOT NULL");
-$stmt->execute(array($userId));
-$assignedPlanBudgetChanges = (float)$stmt->fetchColumn();
-
-$stmt = $pdo->prepare("SELECT COALESCE(SUM(pbp.price),0) FROM project_build_parts pbp INNER JOIN projects p ON p.project_id=pbp.project_id WHERE p.user_id=? AND pbp.is_paid=1");
-$stmt->execute(array($userId));
-$totalPaidParts = (float)$stmt->fetchColumn();
-
-$stmt = $pdo->prepare("SELECT COUNT(*) FROM bicycles WHERE user_id=?");
-$stmt->execute(array($userId));
-$totalBicycles = (int)$stmt->fetchColumn();
+$budgetChanges = $stmt->fetch();
+$totalBudgetChanges = (float)$budgetChanges['total_changes'];
+$assignedPlanBudgetChanges = (float)$budgetChanges['assigned_changes'];
 
 $stmt = $pdo->prepare("SELECT * FROM bicycles WHERE user_id=? ORDER BY created_at DESC");
 $stmt->execute(array($userId));
 $bicycles = $stmt->fetchAll();
+$totalBicycles = count($bicycles);
 
 $stmt = $pdo->prepare(
     "SELECT
@@ -85,6 +81,7 @@ foreach($plans as $plan){
 
 $totalBudget=(float)$projectSummary['budget'];
 $plannedCost=(float)$partSummary['planned'];
+$totalPaidParts=(float)$partSummary['paid'];
 $totalSelectedParts=(int)$partSummary['parts'];
 $remainingBudget=$totalBudget-$plannedCost;
 $budgetBeforeAdjustments=max(0,$totalBudget-$assignedPlanBudgetChanges);

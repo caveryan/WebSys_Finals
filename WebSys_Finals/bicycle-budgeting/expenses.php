@@ -172,14 +172,6 @@ $paidCount = $selectedProject ? (int)$selectedProject['paid_count'] : 0;
 $unpaidTotal = max(0, $plannedTotal - $paidTotal);
 $progressPercent = $partCount > 0 ? (int)round(($paidCount / $partCount) * 100) : 0;
 
-function build_purchase_safe_url($value)
-{
-    $value = trim((string)$value);
-    if ($value === '' || !filter_var($value, FILTER_VALIDATE_URL)) return '';
-    $scheme = strtolower((string)parse_url($value, PHP_URL_SCHEME));
-    return in_array($scheme, array('http', 'https'), true) ? $value : '';
-}
-
 require __DIR__ . '/includes/header.php';
 ?>
 
@@ -189,7 +181,7 @@ require __DIR__ . '/includes/header.php';
         <h1>Build Purchases</h1>
         <p>Choose a build and mark the parts you have bought. Purchase updates appear in Build History.</p>
     </div>
-    <div><a class="btn" href="<?= h(url('builder/index.php')) ?>">Open Bicycle Builder</a> <a class="btn" href="<?= h(url('build-history.php')) ?>" data-guide="expenses-history-link">Build History</a></div>
+    <div><button type="button" class="user-guide-trigger" id="startUserGuide">ⓘ How to Use</button> <a class="btn" href="<?= h(url('build-history.php')) ?>" data-guide="expenses-history-link">Build History</a></div>
 </div>
 
 <?php if ($flash): ?>
@@ -281,14 +273,14 @@ require __DIR__ . '/includes/header.php';
                     <p>Select one or more parts, then mark them paid when you have bought them.</p>
                 </div>
                 <div class="build-parts-toolbar-actions">
-                    <button class="btn build-paid-button" type="submit" name="payment_status" value="1">Mark selected paid</button>
+                    <button class="btn build-paid-button" type="submit" name="payment_status" value="1" onclick="return confirm('Are you sure you want to mark the selected parts as paid?')">Mark selected paid</button>
                     <button class="btn build-unpaid-button" type="submit" name="payment_status" value="0">Return to planned</button>
                 </div>
             </div>
 
             <div class="build-parts-list">
                 <?php foreach ($parts as $part): ?>
-                    <?php $imageUrl = build_purchase_safe_url($part['image_url']); $productUrl = build_purchase_safe_url($part['product_url']); ?>
+                    <?php $imageUrl = safe_http_url($part['image_url']); $productUrl = safe_http_url($part['product_url']); ?>
                     <article class="build-purchase-part <?= (int)$part['is_paid'] === 1 ? 'is-paid' : '' ?>">
                         <label class="build-purchase-check">
                             <input type="checkbox" name="part_ids[]" value="<?= (int)$part['build_part_id'] ?>" aria-label="Select <?= h($part['component_label']) ?>">

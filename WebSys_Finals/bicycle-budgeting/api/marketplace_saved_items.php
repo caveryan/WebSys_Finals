@@ -9,15 +9,6 @@ function marketplace_saved_response($data,$status){
     exit;
 }
 
-function marketplace_saved_url($value){
-    $value=trim((string)$value);
-    if($value==='')return null;
-    if(!filter_var($value,FILTER_VALIDATE_URL))return null;
-    $scheme=parse_url($value,PHP_URL_SCHEME);
-    if(!in_array(strtolower((string)$scheme),array('http','https')))return null;
-    return $value;
-}
-
 function marketplace_saved_execute($pdo,$query,$parameters){
     try{
         $stmt=$pdo->prepare($query);
@@ -29,9 +20,7 @@ function marketplace_saved_execute($pdo,$query,$parameters){
     }
 }
 
-if(!logged_in()){
-    marketplace_saved_response(array('success'=>false,'message'=>'Please log in again.'),401);
-}
+require_login(true);
 
 $pdo=require __DIR__ . '/../config/database.php';
 ensure_savings_budget_schema($pdo);
@@ -124,8 +113,8 @@ if($priceInput!=='' && is_numeric($priceInput) && (float)$priceInput>=0){
     $price=(float)$priceInput;
 }
 
-$imageUrl=marketplace_saved_url(isset($_POST['image'])?$_POST['image']:'');
-$productUrl=marketplace_saved_url(isset($_POST['url'])?$_POST['url']:'');
+$imageUrl=safe_http_url(isset($_POST['image'])?$_POST['image']:'');
+$productUrl=safe_http_url(isset($_POST['url'])?$_POST['url']:'');
 $brand=substr($brand,0,150);
 $seller=substr($seller,0,255);
 $source=substr($source,0,40);

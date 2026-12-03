@@ -1,9 +1,10 @@
 
-<?php if (logged_in() && !in_array(isset($currentPage) ? $currentPage : '', array('dashboard.php', 'account.php'), true)): ?>
+<?php if (logged_in() && !in_array(isset($currentPage) ? $currentPage : '', array('login.php', 'register.php', 'logout.php', 'dashboard.php', 'account.php'), true)): ?>
     <div class="user-guide-backdrop" id="userGuideBackdrop" aria-hidden="true" hidden></div>
     <section class="user-guide-panel" id="userGuidePanel" role="dialog" aria-modal="false" aria-labelledby="userGuideTitle" aria-describedby="userGuideText" tabindex="-1" hidden>
-        <div class="user-guide-panel-top">
+        <div class="user-guide-panel-top" id="userGuideDragHandle" title="Hold and drag to move this guide">
             <p class="user-guide-label" id="userGuideCount">INTERACTIVE GUIDE</p>
+            <span class="user-guide-drag-hint" aria-hidden="true">Hold to move</span>
             <button type="button" class="user-guide-close" id="userGuideClose" aria-label="Close guide">×</button>
         </div>
         <h3 id="userGuideTitle">Application Guide</h3>
@@ -31,7 +32,7 @@
 <?php endif; ?>
 <?php if (logged_in()): ?>
 <script src="<?= h(url('assets/js/mobile-menu.js')) ?>?v=<?= filemtime(__DIR__ . '/../assets/js/mobile-menu.js') ?>"></script>
-<?php if (!in_array(isset($currentPage) ? $currentPage : '', array('dashboard.php', 'account.php'), true)): ?>
+<?php if (!in_array(isset($currentPage) ? $currentPage : '', array('login.php', 'register.php', 'logout.php', 'dashboard.php', 'account.php'), true)): ?>
 <?php
 $userGuideScriptPath = __DIR__ . '/../assets/js/user-guide.js';
 $userGuideScriptVersion = is_file($userGuideScriptPath) ? filemtime($userGuideScriptPath) : APP_VERSION;
@@ -39,5 +40,10 @@ $userGuideScriptVersion = is_file($userGuideScriptPath) ? filemtime($userGuideSc
 <script src="<?= h(url('assets/js/user-guide.js')) ?>?v=<?= h($userGuideScriptVersion) ?>"></script>
 <?php endif; ?>
 <?php endif; ?>
+<?php
+$passwordVisibilityScriptPath = __DIR__ . '/../assets/js/password-visibility.js';
+$passwordVisibilityScriptVersion = is_file($passwordVisibilityScriptPath) ? filemtime($passwordVisibilityScriptPath) : APP_VERSION;
+?>
+<script src="<?= h(url('assets/js/password-visibility.js')) ?>?v=<?= h($passwordVisibilityScriptVersion) ?>"></script>
 </body>
 </html>

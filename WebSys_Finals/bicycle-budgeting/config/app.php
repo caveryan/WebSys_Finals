@@ -1,4 +1,3 @@
-
 <?php
 
 define('APP_NAME', 'Bicycle Budgeting System');

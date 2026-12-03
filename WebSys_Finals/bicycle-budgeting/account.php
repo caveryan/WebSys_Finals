@@ -340,14 +340,26 @@ require __DIR__ . '/includes/header.php';
                     <label for="current_password">Current Password</label>
                     <div class="account-password-field">
                         <input type="password" id="current_password" name="current_password" autocomplete="current-password" required>
-                        <button type="button" class="account-password-toggle" data-password-toggle="current_password" data-password-label="current password" aria-pressed="false" aria-label="Show current password">Show</button>
+                        <button type="button" class="password-visibility-toggle" data-password-toggle="current_password" data-password-label="current password" aria-pressed="false" aria-label="Hold to show current password">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/>
+                                <circle cx="12" cy="12" r="3"/>
+                                <path class="password-eye-slash" d="m3 3 18 18"/>
+                            </svg>
+                        </button>
                     </div>
                 </div>
                 <div class="form-group">
                     <label for="new_password">New Password</label>
                     <div class="account-password-field">
                         <input type="password" id="new_password" name="new_password" autocomplete="new-password" minlength="8" required>
-                        <button type="button" class="account-password-toggle" data-password-toggle="new_password" data-password-label="new password" aria-pressed="false" aria-label="Show new password">Show</button>
+                        <button type="button" class="password-visibility-toggle" data-password-toggle="new_password" data-password-label="new password" aria-pressed="false" aria-label="Hold to show new password">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/>
+                                <circle cx="12" cy="12" r="3"/>
+                                <path class="password-eye-slash" d="m3 3 18 18"/>
+                            </svg>
+                        </button>
                     </div>
                     <small>At least 8 characters, including uppercase, lowercase, and a number.</small>
                 </div>
@@ -355,7 +367,13 @@ require __DIR__ . '/includes/header.php';
                     <label for="confirm_password">Confirm New Password</label>
                     <div class="account-password-field">
                         <input type="password" id="confirm_password" name="confirm_password" autocomplete="new-password" minlength="8" required>
-                        <button type="button" class="account-password-toggle" data-password-toggle="confirm_password" data-password-label="password confirmation" aria-pressed="false" aria-label="Show password confirmation">Show</button>
+                        <button type="button" class="password-visibility-toggle" data-password-toggle="confirm_password" data-password-label="password confirmation" aria-pressed="false" aria-label="Hold to show password confirmation">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/>
+                                <circle cx="12" cy="12" r="3"/>
+                                <path class="password-eye-slash" d="m3 3 18 18"/>
+                            </svg>
+                        </button>
                     </div>
                 </div>
                 <div class="account-form-actions">

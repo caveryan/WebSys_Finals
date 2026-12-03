@@ -135,7 +135,6 @@
 .builder-full-button{width:100%;margin-top:10px}
 .builder-message{min-height:20px;color:#a9cbd6;font-size:13px;line-height:1.55}
 .builder-model-heading{align-items:flex-start}
-.builder-type-chip{display:inline-flex;align-items:center;padding:8px 13px;border:1px solid rgba(8,197,216,.3);border-radius:30px;background:rgba(8,185,208,.14);color:#9deaf1;font-size:12px;font-weight:800}
 .builder-review-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:19px}
 .builder-review-summary>div{
     display:flex;
@@ -994,19 +993,6 @@
 }
 #step-model .builder-model-heading h2{color:#edfaff;font-size:clamp(22px,2.2vw,30px)}
 #step-model .builder-model-heading>div:first-child>p:last-child{color:#afcbd7}
-.builder-model-heading-actions{display:flex;align-items:center;justify-content:flex-end;gap:9px;flex-wrap:wrap}
-.builder-model-top-link,.builder-model-heading-actions #modelSavePlan{
-    min-height:40px;
-    padding:9px 14px;
-    border:1px solid rgba(8,197,216,.4);
-    border-radius:11px;
-    background:rgba(4,34,51,.85);
-    color:#dcf9fc;
-    font-size:13px;
-    font-weight:750;
-    text-decoration:none;
-}
-.builder-model-top-link:hover{border-color:#08c5d8;background:rgba(8,185,208,.18)}
 #step-model .builder-workspace{
     grid-template-columns:minmax(0,2fr) minmax(300px,.86fr);
     grid-template-rows:auto minmax(500px,1fr);
@@ -1093,12 +1079,12 @@
 #step-model .assembly-stage-chip:disabled::after{content:"🔒";font-size:9px}
 #step-model .assembly-stage-chip.is-current{border-color:#20dce4;background:rgba(6,159,178,.24);box-shadow:0 0 13px rgba(7,213,224,.15)}
 #step-model .assembly-stage-chip.is-complete{border-color:rgba(73,224,157,.62);color:#8af0b5}
-#step-model .assembly-stage-chip.is-complete::after{content:"✓";color:#63e9a0;font-weight:900}
-#step-model .assembly-stage-chip.is-current:not(.is-complete)::after{content:"●";color:#38eff3;font-size:8px}
 #step-model .assembly-stage-number{display:grid;width:21px;height:21px;place-items:center;border-radius:50%;background:#254c60;color:#d7edf3;font-weight:800}
 #step-model .assembly-stage-chip.is-current .assembly-stage-number{background:#25e3e9;color:#032a38}
 #step-model .assembly-stage-chip.is-complete .assembly-stage-number{background:#43d98a;color:#063526}
 #step-model .assembly-stage-label{max-width:100%;overflow-wrap:anywhere;color:inherit;font-size:9px;line-height:1.15}
+#step-model .assembly-stage-selection-count{padding:2px 5px;border:1px solid rgba(110,172,190,.25);border-radius:999px;color:#a9cbd6;font-size:8px;font-weight:800;line-height:1.2;white-space:nowrap}
+#step-model .assembly-stage-chip.has-selections .assembly-stage-selection-count{border-color:rgba(73,224,157,.48);background:rgba(43,173,112,.13);color:#8af0b5}
 #step-model .interactive-bike-canvas{
     position:relative;
     display:grid;
@@ -1150,9 +1136,7 @@
 #step-model .builder-side-total strong{color:#f1fcff}
 .builder-model-actions{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .builder-model-actions>.builder-message{flex:1;margin:0;color:#acd0dc}
-.builder-model-next-actions{display:flex;gap:8px}
 #step-model .builder-model-actions button{min-height:43px;padding:9px 14px}
-#step-model #assemblyNext:disabled{opacity:.48;cursor:not-allowed;filter:saturate(.55)}
 @media(max-width:1100px){
     #step-model .builder-workspace{grid-template-columns:minmax(0,1.7fr) minmax(280px,.9fr)}
     #step-model .builder-workspace{grid-template-rows:auto minmax(460px,1fr)}
@@ -1174,7 +1158,6 @@
     #builderWizard .builder-progress-step:not(:last-child)::after{left:calc(50% + 15px);right:calc(-50% + 15px)}
     #step-model.builder-screen.active{gap:10px;padding:12px}
     #step-model .builder-model-heading{align-items:flex-start;flex-direction:column}
-    .builder-model-heading-actions{width:100%;justify-content:flex-start}
     #step-model .builder-workspace{gap:9px}
     #step-model .builder-bike-panel{grid-template-columns:minmax(0,1fr);padding:10px}
     #step-model .builder-panel-heading{grid-column:1}
@@ -1184,7 +1167,6 @@
     #step-model .assembly-stage-navigation{grid-template-columns:repeat(10,minmax(70px,1fr))}
     #step-model .builder-model-actions{align-items:stretch;flex-direction:column}
     #step-model .builder-model-actions>.builder-message{min-height:20px}
-    #step-model .builder-model-next-actions{display:grid;grid-template-columns:1fr 1fr}
     #step-model .builder-model-actions>button:first-child{width:100%}
 }
 
@@ -1235,3 +1217,25 @@
     #step-type .bike-setup-continue{width:100%}
 }
 @media(max-width:390px){.bike-setup-fields-grid{grid-template-columns:1fr}}
+
+/* Simple yes/no confirmation before changing assembly stages. */
+body.assembly-confirm-open{overflow:hidden}
+.assembly-confirm-backdrop{position:fixed;inset:0;z-index:10050;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(1,12,22,.78);-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px)}
+.assembly-confirm-backdrop[hidden]{display:none!important}
+.assembly-confirm-modal{width:min(430px,100%);padding:26px;border:1px solid rgba(83,217,232,.42);border-radius:17px;background:linear-gradient(145deg,#0b354b,#062438);color:#e0f5f8;text-align:center;box-shadow:0 22px 65px rgba(0,0,0,.5);animation:assemblyConfirmIn .18s ease-out both}
+.assembly-confirm-icon{display:grid;width:48px;height:48px;place-items:center;margin:0 auto 14px;border:1px solid rgba(83,217,232,.45);border-radius:50%;background:rgba(8,185,208,.15);color:#8cebf3;font-size:27px;font-weight:800}
+.assembly-confirm-modal>.builder-eyebrow{margin:0 0 7px;font-size:10px}
+.assembly-confirm-modal h3{margin:0 0 10px;color:#f0fcff;font-size:22px}
+.assembly-confirm-modal>p:not(.builder-eyebrow){margin:0;color:#b4d2dc;font-size:13px;line-height:1.6}
+.assembly-confirm-actions{display:flex;justify-content:center;gap:10px;margin-top:22px}
+.assembly-confirm-actions button{min-width:120px}
+@keyframes assemblyConfirmIn{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:480px){.assembly-confirm-backdrop{padding:14px}.assembly-confirm-modal{padding:21px 17px}.assembly-confirm-actions{flex-direction:column-reverse}.assembly-confirm-actions button{width:100%}}
+@media(prefers-reduced-motion:reduce){.assembly-confirm-modal{animation:none}}
+
+.builder-details-grid,
+.builder-component-list,
+.builder-review-summary,
+.builder-product-results{
+    align-items:start;
+}

@@ -1,7 +1,7 @@
 
 <?php
 require_once __DIR__ . '/../includes/functions.php';
-require_login();
+require_login(true);
 header('Content-Type: application/json; charset=utf-8');
 
 function save_reply($data, $status = 200)
@@ -9,17 +9,6 @@ function save_reply($data, $status = 200)
     http_response_code($status);
     echo json_encode($data, JSON_UNESCAPED_UNICODE);
     exit;
-}
-
-function clean_product_url($value)
-{
-    $value = trim((string)$value);
-    if ($value === '') return null;
-    if (!filter_var($value, FILTER_VALIDATE_URL)) return null;
-    $parts = parse_url($value);
-    if (!$parts || empty($parts['scheme']) || empty($parts['host'])) return null;
-    if (!in_array(strtolower($parts['scheme']), array('http', 'https'), true)) return null;
-    return substr($value, 0, 2000);
 }
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -256,8 +245,8 @@ try {
         $itemId = substr(trim((string)(isset($part['item_id']) ? $part['item_id'] : '')), 0, 100);
         $skuId = substr(trim((string)(isset($part['sku_id']) ? $part['sku_id'] : '')), 0, 100);
 
-        $image = clean_product_url(isset($part['image']) ? $part['image'] : '');
-        $link = clean_product_url(isset($part['url']) ? $part['url'] : '');
+        $image = safe_http_url(isset($part['image']) ? $part['image'] : '', 2000);
+        $link = safe_http_url(isset($part['url']) ? $part['url'] : '', 2000);
 
         $brandValue = substr(trim((string)(isset($part['brand']) ? $part['brand'] : '')), 0, 120);
         if ($brandValue === '') $brandValue = null;

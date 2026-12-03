@@ -1,6 +1,8 @@
 <?php
 
+require_once __DIR__ . '/../includes/functions.php';
 header('Content-Type: application/json; charset=utf-8');
+require_login(true);
 
 $config = require __DIR__ . '/../config/marketplace.php';
 $settings = is_array($config) && isset($config['lazada']) && is_array($config['lazada'])
@@ -14,7 +16,7 @@ $configured = $enabled
 if (!$enabled) {
     $message = 'Marketplace integration is disabled.';
 } elseif (!$configured) {
-    $message = 'Scrappa is not configured. Check config/marketplace.php.';
+    $message = 'Scrappa is not configured. Set SCRAPPA_API_KEY in the PHP environment or config/marketplace.local.php.';
 } else {
     $message = 'Marketplace is ready to search.';
 }
