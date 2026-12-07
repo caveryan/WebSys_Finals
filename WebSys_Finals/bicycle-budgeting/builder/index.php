@@ -81,31 +81,6 @@ $components = array(
     'cargo_rack' => 'Cargo Rack'
 );
 
-$markers = array(
-    'frame' => array(315, 190),
-    'fork' => array(475, 190),
-    'handlebar' => array(565, 91),
-    'stem' => array(455, 119),
-    'headset' => array(428, 142),
-    'grips' => array(625, 105),
-    'saddle' => array(225, 100),
-    'seatpost' => array(245, 150),
-    'seat_clamp' => array(264, 134),
-    'wheelset' => array(545, 300),
-    'front_tire' => array(565, 205),
-    'rear_tire' => array(135, 205),
-    'crankset' => array(315, 260),
-    'bottom_bracket' => array(270, 242),
-    'pedals' => array(360, 295),
-    'chain' => array(390, 275),
-    'cassette' => array(175, 278),
-    'shifter' => array(600, 125),
-    'front_derailleur' => array(350, 235),
-    'rear_derailleur' => array(185, 310),
-    'front_brake' => array(535, 185),
-    'rear_brake' => array(165, 185)
-);
-
 $bikeTypes = array(
     'Mountain Bike',
     'Road Bike',
@@ -151,32 +126,34 @@ $initial = array(
 require __DIR__ . '/../includes/header.php';
 ?>
 
-<div class="builder-wizard" id="builderWizard">
-    <div class="builder-wizard-heading">
-        <div>
-            <p class="eyebrow">BICYCLE PLANNING WORKSPACE</p>
-            <h1><?= $projectId ? 'Edit Bicycle Plan' : 'Build Your Bicycle' ?></h1>
-            <p>Set up your bicycle profile, then build it step by step and find compatible parts.</p>
+<div class="builder-wizard builder-studio" id="builderWizard" style="padding-bottom:5rem;">
+    <div class="builder-studio-topbar">
+        <div class="builder-wizard-heading">
+            <div>
+                <p class="eyebrow">BICYCLE PLANNING WORKSPACE</p>
+                <h1><?= $projectId ? 'Edit Bicycle Plan' : 'Build Your Bicycle' ?></h1>
+                <p>Set up your bicycle profile, then build it step by step and find compatible parts.</p>
+            </div>
+            <div class="builder-heading-actions">
+                <button type="button" class="user-guide-trigger" id="startUserGuide">ⓘ How to Use</button>
+                <span class="builder-autosave-indicator" id="draftSaveStatus">Draft saved locally</span>
+                <a class="builder-exit-link" href="<?= h(url('bicycles.php')) ?>">Back to My Garage</a>
+            </div>
         </div>
-        <div class="builder-heading-actions">
-            <button type="button" class="user-guide-trigger" id="startUserGuide">ⓘ How to Use</button>
-            <span class="builder-autosave-indicator" id="draftSaveStatus">Draft saved locally</span>
-            <a class="builder-exit-link" href="<?= h(url('bicycles.php')) ?>">Back to My Garage</a>
-        </div>
-    </div>
 
-    <div class="builder-progress">
-        <div class="builder-progress-step active" data-progress="type"><span>1</span> Bike</div>
-        <div class="builder-progress-step" data-progress="model"><span>2</span> Build</div>
-        <div class="builder-progress-step" data-progress="search"><span>3</span> Find Parts</div>
-        <div class="builder-progress-step" data-progress="confirm"><span>4</span> Confirm</div>
-        <div class="builder-progress-step" data-progress="review"><span>5</span> Save</div>
+        <nav class="builder-progress builder-progress--integrated" aria-label="Bicycle build progress">
+            <button type="button" class="builder-progress-step active" data-progress="type" aria-current="step"><span class="builder-progress-num">01</span><span class="builder-progress-label">Choose Your Bike</span></button>
+            <button type="button" class="builder-progress-step" data-progress="model" disabled><span class="builder-progress-num">02</span><span class="builder-progress-label">Build &amp; Customize</span></button>
+            <button type="button" class="builder-progress-step" data-progress="review" disabled><span class="builder-progress-num">03</span><span class="builder-progress-label">Review Your Build</span></button>
+            <button type="button" class="builder-progress-step" data-progress="save" disabled><span class="builder-progress-num">04</span><span class="builder-progress-label">Save Your Creation</span></button>
+        </nav>
+
     </div>
 
     <section class="builder-screen active" id="step-type" data-step="type">
         <div class="builder-section-heading bike-setup-heading">
             <div>
-                <p class="builder-eyebrow">STEP 1 OF 5</p>
+                <p class="builder-eyebrow">STEP 1 OF 4</p>
                 <h2>Choose your bicycle</h2>
                 <p>Browse the bicycle models, then select one to start your build.</p>
             </div>
@@ -208,45 +185,57 @@ require __DIR__ . '/../includes/header.php';
 
         <div class="builder-step-actions">
             <span class="builder-note">Your details stay editable. This is a planning tool, not a checkout page.</span>
-            <button type="button" class="builder-primary-button bike-setup-continue" id="toBikeModel">Continue to Build <span aria-hidden="true">→</span></button>
         </div>
         <p class="builder-message" id="typeMessage" role="status"></p>
+
+        <!-- Bottom box copied from Step 2 (.builder-summary-bar) -->
+        <div class="builder-summary-bar builder-summary-bar--type" id="builderSummaryBarType">
+            <div class="builder-summary-actions">
+                <div class="builder-summary-buttons">
+                    <button type="button" class="builder-primary-button bike-setup-continue" id="toBikeModel">Continue to Build <span aria-hidden="true">→</span></button>
+                </div>
+            </div>
+        </div>
+
     </section>
 
     <section class="builder-screen" id="step-model" data-step="model" hidden>
         <div class="builder-section-heading builder-model-heading">
             <div>
-                <p class="builder-eyebrow">STEP 2 OF 5</p>
-                <h2 id="modelTitle">Build your bicycle</h2>
-                <p>Assemble your bicycle one stage at a time. Choose a part to preview it on the 2D model.</p>
+                <p class="builder-eyebrow">STEP 2 OF 4</p>
+                <h2 id="modelTitle">Build &amp; Customize Studio</h2>
+                <p id="modelSubtitle">Choose a component, compare real marketplace listings, and see your build update as you go.</p>
             </div>
         </div>
 
         <div class="builder-workspace" data-guide="builder-model">
-            <section class="assembly-stage-panel" aria-label="Bicycle assembly stages" data-guide="builder-assembly-stages">
-                <div class="assembly-stage-heading">
-                    <div>
-                        <p class="builder-eyebrow">2D ASSEMBLY GUIDE</p>
-                        <h3 id="assemblyStageTitle">Frame</h3>
-                        <p id="assemblyStageDescription">Start with a frame that matches your bicycle type.</p>
-                    </div>
+            <aside class="component-navigation-panel" aria-label="Bicycle components" data-guide="builder-assembly-stages">
+                <div class="component-navigation-heading">
+                    <p class="builder-eyebrow">BUILD COMPONENTS</p>
+                    <h3 id="assemblyStageTitle">Frame</h3>
                 </div>
-                <div class="assembly-stage-progress-row">
-                    <span id="assemblyStageCount" aria-live="polite">Stage 1 of 10</span>
-                    <span id="assemblyStageSelectionStatus" role="status" aria-live="polite">Required component not selected</span>
-                </div>
-                <progress id="assemblyStageProgress" max="10" value="1" aria-label="Assembly stage progress">1 of 10</progress>
-                <div id="assemblyStageNavigation" class="assembly-stage-navigation" role="group" aria-label="Choose an assembly stage"></div>
-                <div id="assemblyComponentChoices" class="assembly-component-choices" role="group" aria-label="Choose a component to find parts" data-guide="builder-component-list"></div>
-            </section>
+                <nav id="componentNavigation" class="component-navigation" aria-label="Select a bicycle component"></nav>
+            </aside>
 
             <div class="builder-bike-panel">
                 <div class="builder-panel-heading">
                     <h3 id="bikeDiagramLabel">Your 2D Bicycle</h3>
                 </div>
 
+                <!-- One build completion indicator -->
+                <div class="builder-build-completion" id="buildCompletion" aria-label="Build completion">
+                    <div class="build-completion-head">
+                        <span class="builder-eyebrow">BUILD COMPLETION</span>
+                        <strong id="buildCompletionPercent" aria-live="polite">0%</strong>
+                    </div>
+                    <div class="build-completion-track" role="progressbar" aria-label="Build completion" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="buildCompletionBarTrack">
+                        <span class="build-completion-bar" id="buildCompletionBar"></span>
+                    </div>
+                    <p class="build-completion-count" id="buildCompletionCount">0 of 0 components selected</p>
+                </div>
+
                 <div class="interactive-bike-canvas" data-guide="builder-2d-model">
-                    <svg id="interactiveBikeSvg" viewBox="0 0 700 390" class="bike-svg interactive-bike-svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Interactive bicycle model">
+                    <svg id="interactiveBikeSvg" viewBox="0 0 700 390" class="bike-svg interactive-bike-svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Bicycle visual preview">
                         <defs>
                             <linearGradient id="framePaint" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#25a76b"/><stop offset="1" stop-color="#11613d"/></linearGradient>
                         </defs>
@@ -287,130 +276,121 @@ require __DIR__ . '/../includes/header.php';
                         <g id="styleBmx" class="bike-style-detail" style="display:none"><path d="M455 78 V55 M435 55 H475" class="bike-bmx-bar"/></g>
                         <g id="styleTrack" class="bike-style-detail" style="display:none"><path d="M155 255 L285 255" class="bike-track-chain"/></g>
 
-                        <?php foreach ($markers as $key => $position): ?>
-                            <g class="bike-part-marker" data-component="<?= h($key) ?>" tabindex="0" role="button" aria-label="Choose <?= h($components[$key]) ?>" transform="translate(<?= (int)$position[0] ?> <?= (int)$position[1] ?>)">
-                                <circle class="bike-marker-circle" cx="0" cy="0" r="13"/>
-                                <text class="bike-marker-text" x="0" y="4"><?= h(strtoupper(substr($components[$key], 0, 1))) ?></text>
-                                <circle class="bike-marker-warning" cx="12" cy="-12" r="7"/>
-                                <text class="bike-marker-warning-text" x="12" y="-9">!</text>
-                                <title><?= h($components[$key]) ?></title>
-                            </g>
-                        <?php endforeach; ?>
                     </svg>
                 </div>
 
             </div>
 
-            <aside class="builder-side-panel">
-                <div class="assembly-review-heading">
-                    <h3>Review Build</h3>
-                    <span id="modelSelectedCount" class="builder-selected-count">0 parts</span>
-                </div>
-                <p class="builder-hint">Your selected components and estimated prices update here.</p>
-                <div id="modelSelectedParts" class="model-selected-parts" aria-live="polite"></div>
-                <div class="builder-side-total"><span>Estimated Total</span><strong id="modelSideTotal">₱0.00</strong></div>
-                <button type="button" class="builder-primary-button builder-full-button" id="toReviewFromModel">Review Build</button>
+            <aside class="component-customizer-panel" id="componentCustomizerPanel" aria-label="Part customization">
+                <button type="button" class="customizer-drawer-toggle" id="customizerDrawerToggle" aria-expanded="false" aria-controls="componentCustomizerContent">
+                    <span id="customizerToggleTitle">Choose a component to find parts</span><span aria-hidden="true">⌃</span>
+                </button>
+                <div id="componentCustomizerContent" class="component-customizer-content"></div>
             </aside>
         </div>
-        <div class="builder-model-actions">
+        <div class="builder-summary-bar" id="builderSummaryBar">
             <button type="button" class="builder-secondary-button" id="backToBikeType">← Previous</button>
+            <details class="builder-live-summary builder-summary-details" id="builderLiveSummary">
+                <summary class="builder-summary-heading">
+                    <span class="builder-summary-title">Build Summary</span>
+                    <strong id="liveSelectedCount">0 parts</strong>
+                    <span class="builder-summary-current" id="builderSummaryCurrent">No component selected</span>
+                    <span class="builder-summary-inline"><span>Parts cost</span><strong id="modelPartTotal">₱0.00</strong></span>
+                    <span class="builder-summary-inline"><span>Remaining</span><strong id="modelBudgetRemaining">Not set</strong></span>
+                </summary>
+                <div class="builder-summary-metrics">
+                    <div class="builder-summary-metric"><span>Original budget</span><strong id="modelTargetBudget">Not set</strong></div>
+                </div>
+                <div id="modelSelectedParts" class="model-selected-parts builder-selected-list" aria-live="polite"></div>
+            </details>
             <p id="modelMessage" class="builder-message" role="status" aria-live="polite"></p>
+            <button type="button" class="builder-primary-button" id="toReviewFromModel">Next Step <span aria-hidden="true">→</span></button>
         </div>
+
     </section>
 
-    <div class="assembly-confirm-backdrop" id="assemblyConfirmBackdrop" hidden>
-        <section class="assembly-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="assemblyConfirmTitle" aria-describedby="assemblyConfirmMessage">
-            <div class="assembly-confirm-icon" aria-hidden="true">?</div>
-            <p class="builder-eyebrow">CONFIRM ASSEMBLY STEP</p>
-            <h3 id="assemblyConfirmTitle">Proceed to Frame?</h3>
-            <p id="assemblyConfirmMessage">Do you want to proceed to this assembly stage?</p>
-            <div class="assembly-confirm-actions">
-                <button type="button" class="builder-secondary-button" id="assemblyConfirmCancel">Cancel</button>
-                <button type="button" class="builder-primary-button" id="assemblyConfirmProceed">Proceed</button>
-            </div>
-        </section>
-    </div>
-
-    <section class="builder-screen" id="step-search" data-step="search" hidden>
-        <div class="builder-section-heading">
+    <section class="component-customizer-source" id="step-search" hidden>
+        <div class="parts-catalog-heading">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 4h2l2.2 11.2a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 1.9-1.4L22 8H6"></path>
+                <circle cx="10" cy="21" r="1"></circle>
+                <circle cx="18" cy="21" r="1"></circle>
+            </svg>
             <div>
-                <p class="builder-eyebrow">STEP 3 OF 5</p>
-                <h2>Find Your <span id="searchComponentTitle">Bicycle Part</span></h2>
-                <p>Search marketplace listings, then compare the item and its listed price. The website does not purchase items.</p>
+                <p class="builder-eyebrow">PARTS CATALOG</p>
+                <h2 class="parts-catalog-selected">Selected Component: <span id="searchSelectedComponent">Bicycle Parts</span></h2>
+                <p class="parts-catalog-component-title"><span id="searchComponentTitle">Bicycle Parts</span></p>
+                <p id="customizerDescription">Choose a compatible part for your bike.</p>
             </div>
-            <button type="button" class="builder-secondary-button" id="backToModelFromSearch">← Back to 2D Bike</button>
         </div>
 
-        <div class="selected-component-box builder-search-selected">
-            <span>Selected Component</span>
-            <strong id="searchSelectedComponent">None selected</strong>
-        </div>
-
-        <p class="marketplace-connection-note" id="marketplaceConnectionNote" role="status">Checking marketplace connection...</p>
+        <p class="marketplace-connection-note catalog-marketplace-note" id="marketplaceConnectionNote" role="status">Checking marketplace connection...</p>
 
         <form id="builderSearchForm" class="builder-live-search-form" data-guide="builder-search">
-            <div class="builder-search-toolbar">
-                <div class="builder-search-keyword-field" data-guide="builder-search-keyword">
-                    <label for="productKeyword">Search Bicycle Parts</label>
-                    <div class="builder-search-input-group">
-                        <input type="search" id="productKeyword" placeholder="Example: Aluminum, Hydraulic, 31.8mm" autocomplete="off">
-                        <button type="submit" class="builder-search-submit" aria-label="Search marketplace listings" title="Search">
-                            <svg viewBox="0 0 24 24" aria-hidden="true">
-                                <circle cx="10.8" cy="10.8" r="6.8"></circle>
-                                <path d="m16 16 5 5"></path>
-                            </svg>
-                        </button>
+            <div class="builder-search-keyword-field" data-guide="builder-search-keyword">
+                <div class="builder-search-input-group">
+                    <input type="search" id="productKeyword" placeholder="Search for parts..." aria-label="Search parts" autocomplete="off">
+                    <button type="submit" class="builder-search-submit" aria-label="Search marketplace listings" title="Search">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="10.8" cy="10.8" r="6.8"></circle>
+                            <path d="m16 16 5 5"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <div class="parts-catalog-filter-row marketplace-filter" data-guide="builder-search-filter">
+                <button type="button" class="marketplace-filter-toggle" id="filterToggle" aria-expanded="false" aria-controls="filterPanel">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M7 12h10M10 19h4"></path></svg>
+                    <span>Filter</span>
+                </button>
+
+                <div id="filterPanel" class="marketplace-filter-panel" hidden>
+                    <section class="filter-group" aria-label="Brand Filter">
+                        <h4>Brand Filter</h4>
+                        <div class="brand-options" role="group" aria-label="Filter parts by brand">
+                            <button type="button" class="is-active" data-brand-filter="" aria-pressed="true">All Brands</button>
+                            <button type="button" data-brand-filter="RockShox" aria-pressed="false">RockShox</button>
+                            <button type="button" data-brand-filter="FOX" aria-pressed="false">FOX</button>
+                            <button type="button" data-brand-filter="SR Suntour" aria-pressed="false">SR Suntour</button>
+                        </div>
+                        <label for="productBrand">Search brand</label>
+                        <input type="text" id="productBrand" list="productBrandOptions" placeholder="Type a brand name">
+                        <datalist id="productBrandOptions">
+                            <option value="Shimano">
+                            <option value="SRAM">
+                            <option value="Prowheel">
+                            <option value="RaceFace">
+                            <option value="Truvativ">
+                            <option value="Maxxis">
+                            <option value="Schwalbe">
+                            <option value="Continental">
+                            <option value="Kenda">
+                            <option value="RockShox">
+                            <option value="Fox">
+                            <option value="Zoom">
+                        </datalist>
+                    </section>
+
+                    <section class="filter-group" aria-label="Price Range">
+                        <h4>Price Range</h4>
+                        <div class="builder-price-filter-fields">
+                            <label for="budgetMin">
+                                <span>Minimum</span>
+                                <span class="builder-price-input"><b aria-hidden="true">₱</b><input type="number" id="budgetMin" min="0" step="0.01" placeholder="0" inputmode="decimal"></span>
+                            </label>
+                            <label for="budgetMax">
+                                <span>Maximum</span>
+                                <span class="builder-price-input"><b aria-hidden="true">₱</b><input type="number" id="budgetMax" min="0" step="0.01" placeholder="No limit" inputmode="decimal"></span>
+                            </label>
+                        </div>
+                    </section>
+
+                    <div class="builder-price-filter-actions filter-actions">
+                        <button type="button" class="builder-primary-button" id="applyPriceFilter">Apply Filters</button>
+                        <button type="button" class="builder-secondary-button" id="clearPriceFilter">Clear Filters</button>
                     </div>
                 </div>
-                <div class="builder-search-mode-field" data-guide="builder-search-filter">
-                    <label for="searchFilterMode">Search By</label>
-                    <select id="searchFilterMode">
-                        <option value="brand">Brand</option>
-                        <option value="budget">Budget</option>
-                    </select>
-                </div>
-            </div>
-
-            <div class="builder-search-filter-fields">
-                <div id="brandFilterPanel" class="builder-filter-panel">
-                    <label for="productBrand">Brand Name</label>
-                    <input type="text" id="productBrand" list="productBrandOptions" placeholder="Example: Shimano, SRAM, Prowheel">
-                    <datalist id="productBrandOptions">
-                        <option value="Shimano">
-                        <option value="SRAM">
-                        <option value="Prowheel">
-                        <option value="RaceFace">
-                        <option value="Truvativ">
-                        <option value="Maxxis">
-                        <option value="Schwalbe">
-                        <option value="Continental">
-                        <option value="Kenda">
-                        <option value="RockShox">
-                        <option value="Fox">
-                        <option value="Zoom">
-                    </datalist>
-                    <p class="builder-hint">Type a brand name or choose a suggestion.</p>
-                </div>
-
-                <div id="budgetFilterPanel" class="builder-filter-panel" hidden>
-                    <label for="budgetPreset">Maximum Price</label>
-                    <select id="budgetPreset">
-                        <option value="300">Below ₱300</option>
-                        <option value="500" selected>Below ₱500</option>
-                        <option value="1000">Below ₱1,000</option>
-                        <option value="2000">Below ₱2,000</option>
-                        <option value="5000">Below ₱5,000</option>
-                        <option value="custom">Custom Budget</option>
-                        <option value="any">Any Price</option>
-                    </select>
-                    <label for="customBudget" id="customBudgetLabel" hidden>Enter Maximum Price (₱)</label>
-                    <input type="number" id="customBudget" min="1" step="0.01" placeholder="Example: 750" hidden>
-                </div>
-            </div>
-
-            <div class="builder-filter-tabs" hidden>
-                <button type="button" data-filter-mode="brand" class="active">Search by Brand</button>
-                <button type="button" data-filter-mode="budget">Search by Budget</button>
             </div>
         </form>
 
@@ -419,55 +399,54 @@ require __DIR__ . '/../includes/header.php';
             <label><input type="checkbox" id="showAllSizesAnyway"> Show all results anyway</label>
         </div>
 
-        <div class="builder-results-toolbar" id="builderResultsToolbar" hidden>
-            <label for="productSort">
-                Price Order
-                <select id="productSort">
-                    <option value="price_low">Lowest Price First</option>
-                    <option value="price_high">Highest Price First</option>
-                </select>
-            </label>
-            <button type="button" class="builder-secondary-button" id="loadMoreResults" hidden>Load More Results</button>
-        </div>
+        <p class="builder-results-count" id="builderResultsCount" role="status" hidden></p>
 
+        <section class="product-comparison" id="productComparison" aria-label="Product comparison" hidden></section>
         <div id="builderMessage" class="builder-search-status" role="status" aria-live="polite"></div>
         <div id="builderResults" class="builder-product-results" data-guide="builder-results"></div>
+        <button type="button" class="builder-load-more" id="loadMoreResults" hidden>Load More</button>
     </section>
 
-    <section class="builder-screen" id="step-confirm" data-step="confirm" hidden>
-        <div class="builder-section-heading">
-            <div>
-                <p class="builder-eyebrow">STEP 4 OF 5</p>
-                <h2>Confirm Your Selected Part</h2>
-                <p>Review this listing before adding its estimated price to your plan.</p>
+    <div class="builder-confirm-backdrop" id="productConfirmDialog" hidden>
+        <section class="builder-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="productConfirmTitle" aria-describedby="productConfirmDescription">
+            <div class="builder-section-heading">
+                <div>
+                    <p class="builder-eyebrow">REVIEW PART</p>
+                    <h2 id="productConfirmTitle">Confirm Your Selected Part</h2>
+                    <p id="productConfirmDescription">Review this listing and any fit warnings before adding it to your build.</p>
+                </div>
             </div>
-        </div>
-        <div id="confirmProductCard" class="confirm-product-card" data-guide="builder-confirm"></div>
-        <div id="compatibilityWarning" class="compatibility-warning" hidden>
-            <h3>⚠️ Let's Check That Fit First!</h3>
-            <p>This part may not match something already selected on your bicycle.</p>
-            <ul id="compatibilityWarningList"></ul>
-            <button type="button" class="builder-secondary-button" id="findCompatibleParts">Find Compatible Alternatives</button>
-            <button type="button" class="builder-warning-button" id="addAnyway">Add Anyway — Mark for Fit Review</button>
-        </div>
-        <div id="compatibilityReviewNote" class="compatibility-review-note" hidden>
-            <strong>Specifications Not Verified</strong>
-            <p>We couldn't verify all fit details for this listing. Check the product specifications before adding it.</p>
-        </div>
-        <div class="builder-step-actions" data-guide="builder-confirm-actions">
-            <button type="button" class="builder-secondary-button" id="cancelProductSelection">Cancel</button>
-            <button type="button" class="builder-primary-button" id="confirmAddProduct">Add to My Bike</button>
-        </div>
-    </section>
+            <div id="confirmProductCard" class="confirm-product-card" data-guide="builder-confirm"></div>
+            <div class="budget-confirmation-warning" id="budgetConfirmationWarning" role="alert" hidden>
+                <h3>Over your remaining budget</h3>
+                <p id="budgetConfirmationMessage"></p>
+                <div class="budget-confirmation-actions">
+                    <button type="button" class="builder-warning-button" id="budgetContinueAnyway">Continue Anyway</button>
+                    <button type="button" class="builder-secondary-button" id="budgetChooseAnother">Choose Another Part</button>
+                </div>
+            </div>
+            <div id="compatibilityWarning" class="compatibility-warning" hidden>
+                <h3>⚠️ Let's Check That Fit First!</h3>
+                <p>This part may not match something already selected on your bicycle.</p>
+                <p id="compatibilityBudgetGateMessage" class="compatibility-budget-gate-message" hidden></p>
+                <ul id="compatibilityWarningList"></ul>
+                <button type="button" class="builder-secondary-button" id="findCompatibleParts">Find Compatible Alternatives</button>
+                <button type="button" class="builder-warning-button" id="addAnyway">Add Anyway — Mark for Fit Review</button>
+            </div>
+            <div class="builder-step-actions" data-guide="builder-confirm-actions">
+                <button type="button" class="builder-secondary-button" id="cancelProductSelection">Cancel</button>
+                <button type="button" class="builder-primary-button" id="confirmAddProduct">Add to My Bike</button>
+            </div>
+        </section>
+    </div>
 
     <section class="builder-screen" id="step-review" data-step="review" data-guide="builder-review" hidden>
         <div class="builder-section-heading">
             <div>
-                <p class="builder-eyebrow">STEP 5 OF 5</p>
+                <p class="builder-eyebrow">STEP 3 OF 4</p>
                 <h2>Review Your Bicycle Plan</h2>
                 <p>Check your selected products and estimated total before saving.</p>
             </div>
-            <button type="button" class="builder-secondary-button" id="backToModelFromReview">← Continue Building</button>
         </div>
         <div class="builder-review-summary" data-guide="builder-review-summary">
             <div><span>Bicycle Type</span><strong id="reviewBikeType">Not selected</strong></div>
@@ -481,10 +460,96 @@ require __DIR__ . '/../includes/header.php';
         </div>
         <div id="reviewPartsList" class="builder-review-parts"></div>
         <p id="reviewBudgetMessage" class="builder-budget-message"></p>
-        <p class="builder-message" id="savePlanMessage" role="status"></p>
-        <div class="builder-step-actions builder-save-actions">
+
+        <!-- Bottom box copied from Step 2 (.builder-summary-bar) -->
+        <div class="builder-summary-bar builder-summary-bar--review" id="builderSummaryBarReview">
+            <details class="builder-live-summary builder-summary-details" id="builderLiveSummaryReview">
+                <summary class="builder-summary-heading">
+                    <span class="builder-summary-title">Build Summary</span>
+                    <strong id="reviewPartCountSummary">0 parts</strong>
+                </summary>
+            </details>
+            <div class="builder-summary-actions">
+                <div class="builder-summary-buttons">
+                    <button type="button" class="builder-secondary-button" id="backToModelFromReview">← Continue Building</button>
+                    <button type="button" class="builder-primary-button" id="toSaveCreation">Continue to Save <span aria-hidden="true">→</span></button>
+                </div>
+            </div>
+        </div>
+
+    </section>
+
+    <section class="builder-screen builder-final-step" id="step-save" data-step="save" hidden>
+        <div class="builder-section-heading final-step-heading">
+            <div>
+                <p class="builder-eyebrow">STEP 4 OF 4</p>
+                <h2>Build Review &amp; Save</h2>
+                <p>Check every selected part, confirm compatibility, then save this plan to My Garage. This is a planning record, not a checkout.</p>
+            </div>
+
+        </div>
+
+        <section class="final-overview" aria-labelledby="finalOverviewTitle">
+            <div class="final-overview-art">
+                <span class="final-art-chip" id="finalBikeTypeChip">Bicycle</span>
+                <svg id="finalBikePreviewSvg" class="final-bike-preview-svg" viewBox="0 0 700 390" role="img" aria-label="Bicycle build preview"></svg>
+            </div>
+            <div class="final-overview-details">
+                <p class="builder-eyebrow" id="finalOverviewTitle">BUILD OVERVIEW</p>
+                <h3 id="saveBicycleName">Not named</h3>
+                <p class="final-build-name" id="saveBuildName">Not named</p>
+                <dl class="final-facts">
+                    <div><dt>Bicycle type</dt><dd id="saveBikeType">Not selected</dd></div>
+                    <div><dt>Brand / model</dt><dd id="finalBikeBrandModel">Not provided</dd></div>
+                    <div><dt>Selected parts</dt><dd id="savePartCount">0 parts</dd></div>
+                    <div><dt>Compatibility</dt><dd id="finalOverviewCompatibility">No parts selected</dd></div>
+                </dl>
+                <button type="button" class="final-text-button" id="finalEditSelections">Edit selections in Step 3</button>
+            </div>
+        </section>
+
+        <div class="final-layout">
+            <div class="final-main">
+                <section class="final-panel" aria-labelledby="finalPartsTitle">
+                    <div class="final-panel-head">
+                        <div><p class="builder-eyebrow">SELECTED PARTS</p><h3 id="finalPartsTitle">Selected Parts Review</h3></div>
+                        <span class="final-count" id="finalPartsCount">0 parts</span>
+                    </div>
+                    <div class="final-parts-review-scroll">
+                        <div id="finalPartsGroups" class="final-parts-groups"></div>
+                    </div>
+                </section>
+            </div>
+
+            <aside class="final-side">
+                <section class="final-panel final-budget-panel" aria-labelledby="finalBudgetTitle">
+                    <div class="final-panel-head"><div><p class="builder-eyebrow">BUDGET</p><h3 id="finalBudgetTitle">Budget Summary</h3></div></div>
+                    <dl class="final-budget-grid">
+                        <div><dt>Parts selected</dt><dd id="finalBudgetPartCount">0</dd></div>
+                        <div><dt>Estimated parts total</dt><dd id="saveBuildTotal">₱0.00</dd></div>
+                        <div><dt>Plan budget</dt><dd id="finalBudgetAmount">No budget set</dd></div>
+                        <div><dt>Budget remaining</dt><dd id="saveBudgetRemaining">Not set</dd></div>
+                    </dl>
+                    <div class="final-budget-track" aria-hidden="true"><span id="finalBudgetBar"></span></div>
+                    <p class="final-budget-note" id="finalBudgetMessage"></p>
+                </section>
+            </aside>
+        </div>
+
+        <div class="builder-step-actions final-step-actions">
+            <button type="button" class="builder-secondary-button" id="backToReviewFromSave">← Back to Review</button>
             <button type="button" class="builder-secondary-button" id="cancelEditButton" hidden>Cancel</button>
-            <button type="button" class="builder-primary-button" id="savePlanButton" data-guide="builder-save">Save Build Plan</button>
+        </div>
+
+        <!-- Bottom box copied from Step 2 (.builder-summary-bar) -->
+        <div class="builder-summary-bar builder-summary-bar--save" id="builderSummaryBarSave">
+            <div class="builder-summary-actions">
+                <p class="builder-message final-save-message" id="savePlanMessage" role="status" aria-live="polite"></p>
+                <div class="builder-summary-buttons">
+                    <button type="button" class="builder-secondary-button" id="finalChangeSelections">← Change Selections</button>
+                    <button type="button" class="builder-primary-button final-save-button" id="savePlanButton" data-guide="builder-save">Save Build to My Garage</button>
+                </div>
+            </div>
         </div>
     </section>
 

@@ -829,12 +829,12 @@ body.mobile-menu-active .user-guide-panel{visibility:hidden!important;pointer-ev
 }
 .builder-primary-button:hover,.builder-screen button[type="submit"]:hover,.builder-screen .primary-button:hover,#savePlanButton:hover,#confirmAddProduct:hover,#toBikeModel:hover,#toReviewFromModel:hover{background:linear-gradient(135deg,#079bb5,#076c89);color:#e9fbfd}
 .builder-screen button:disabled{opacity:.55}
-.bike-type-card,.component-button,.bike-part-marker{
+.bike-type-card,.component-button{
     border-color:rgba(120,205,220,.24);background:rgba(22,68,93,.72);
     color:#d9f0f4;transition:background .2s,border-color .2s,box-shadow .2s;
 }
-.bike-type-card:hover,.component-button:hover,.bike-part-marker:hover{border-color:var(--primary);background:rgba(8,185,208,.16);color:#e9fbfd}
-.bike-type-card.selected,.component-button.active,.component-button.has-part,.bike-part-marker.active,.bike-part-marker.has-part{
+.bike-type-card:hover,.component-button:hover{border-color:var(--primary);background:rgba(8,185,208,.16);color:#e9fbfd}
+.bike-type-card.selected,.component-button.active,.component-button.has-part{
     border-color:#08c5d8;background:rgba(8,185,208,.23);color:#e9fbfd;
     box-shadow:0 0 0 2px rgba(8,185,208,.12);
 }
@@ -843,8 +843,6 @@ body.mobile-menu-active .user-guide-panel{visibility:hidden!important;pointer-ev
 .builder-screen [data-progress].completed{color:#08c5d8}
 .builder-screen .progress,.builder-screen .builder-progress-track{background:rgba(120,205,220,.16)}
 .builder-screen .progress-bar,.builder-screen .builder-progress-fill{background:linear-gradient(90deg,#078fa8,#35d1df)}
-.bike-part-marker.has-fit-warning{border-color:#e9a126;background:rgba(233,161,38,.2);color:#ffe8b5}
-.bike-component-drawing.is-selected,.interactive-bike-svg>g[data-component].is-selected{filter:drop-shadow(0 0 5px rgba(8,197,216,.8))}
 .builder-product-card h3,.live-product-details h3,.builder-review-part strong,.model-selected-part strong{color:var(--text-dark)}
 .live-product-price,.builder-review-part b,.model-selected-part strong{color:var(--text-accent)}
 .builder-product-placeholder{background:rgba(5,27,46,.6);color:var(--text-muted)}

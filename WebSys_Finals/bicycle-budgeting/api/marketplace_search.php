@@ -1,13 +1,41 @@
 <?php
 
-require_once __DIR__ . '/../includes/functions.php';
 header('Content-Type: application/json; charset=utf-8');
+require_once __DIR__ . '/providers/product/ProviderValidation.php';
+
+$providerRequested = array_key_exists('provider', $_GET);
+$providerValue = $providerRequested ? $_GET['provider'] : ProviderValidation::$defaultMarketplaceProvider;
+$providerName = ProviderValidation::requestedName($providerValue, $providerRequested, ProviderValidation::$defaultMarketplaceProvider);
+$providerSyntacticallyValid = !$providerRequested ||
+    (is_string($providerValue) && trim($providerValue) === '') ||
+    ProviderValidation::isValidName($providerName);
+
+if (ProviderValidation::isBlocked($providerName)) {
+    http_response_code(403);
+    echo json_encode(array(
+        'success' => false,
+        'message' => 'Provider is permanently disabled.',
+        'error_type' => 'provider_disabled',
+        'provider' => $providerName,
+        'products' => array()
+    ));
+    exit;
+}
+
+require_once __DIR__ . '/../includes/functions.php';
 require_login(true);
 
-$config = require __DIR__ . '/../config/marketplace.php';
+if (!$providerSyntacticallyValid || !ProviderValidation::isAllowed($providerName, ProviderValidation::$marketplaceProviders)) {
+    http_response_code(422);
+    echo json_encode(array(
+        'success' => false,
+        'message' => 'Invalid provider.',
+        'error_type' => 'invalid_provider',
+        'products' => array()
+    ));
+    exit;
+}
 
-require_once __DIR__ . '/providers/lazada.php';
-require_once __DIR__ . '/providers/amazon.php';
 require_once __DIR__ . '/providers/currency.php';
 
 $keyword = trim((string)(isset($_GET['q']) ? $_GET['q'] : ''));
@@ -82,18 +110,63 @@ try {
         $searchKeyword .= ' ' . $brandFilter;
     }
 
-    $settings = isset($config['lazada']) ? $config['lazada'] : array();
-    $providerResults = array(
-        'Lazada' => lazada_search_products($settings, $searchKeyword, $page),
-        'Amazon' => amazon_search_products($settings, $searchKeyword, $page)
-    );
+    if ($providerName === 'ecomsource') {
+        require_once __DIR__ . '/providers/product/ProductService.php';
+        $service = new ProductService();
+        $identifier = trim((string)(isset($_GET['identifier']) ? $_GET['identifier'] : (isset($_GET['product_id']) ? $_GET['product_id'] : '')));
+        $identifierType = trim((string)(isset($_GET['identifierType']) ? $_GET['identifierType'] : (isset($_GET['identifier_type']) ? $_GET['identifier_type'] : '')));
+        $region = trim((string)(isset($_GET['region']) ? $_GET['region'] : 'US'));
+        $providerResult = array('success' => false, 'message' => 'Ecomsource is not available.', 'products' => array());
+
+        $ecomsource = $service->getRegistry()->getProvider('ecomsource');
+        if ($ecomsource && $service->getRegistry()->isEnabled('ecomsource') && $ecomsource->isAvailable()) {
+            if ($identifier === '' || $identifierType === '') {
+                $providerResult = array('success' => false, 'message' => 'Ecomsource requires identifier and identifierType; keyword search is unsupported.', 'error_type' => 'invalid_request', 'products' => array());
+            } else {
+                $providerResult = $ecomsource->enrichByIdentifier($identifier, $identifierType, $region);
+            }
+        }
+        $providerResults = array('Ecomsource' => $providerResult);
+    } else {
+        require_once __DIR__ . '/providers/product/ProductService.php';
+        $service = new ProductService();
+        $provider = $service->getRegistry()->getProvider($providerName);
+        $criteria = array(
+            'query' => $searchKeyword,
+            'q' => $searchKeyword,
+            'page' => $page,
+            'limit' => 10,
+            'brand' => $brandFilter,
+            'max_budget' => $maxBudget,
+            'max_price' => $maxBudget,
+            'maxBudget' => $maxBudget,
+            'country_code' => isset($_GET['country_code']) ? $_GET['country_code'] : 'PH',
+            'engine' => 'google_shopping',
+            'gl' => 'ph',
+            'hl' => 'en'
+        );
+
+        if (!$provider || !$service->getRegistry()->isEnabled($providerName) || !$provider->isAvailable()) {
+            $providerResult = array('success' => false, 'message' => ($providerName === 'searchapi' ? 'SearchApi' : ucfirst($providerName)) . ' is unavailable; configure credentials. No paid fallback.', 'error_type' => 'missing_credentials', 'products' => array());
+        } else {
+            $providerResult = $service->search($providerName, $criteria);
+        }
+        $providerResults = array($providerName === 'buywhere' ? 'BuyWhere' : 'SearchApi' => $providerResult);
+    }
     $providerFailures = 0;
+    $providerErrorType = null;
+    $providerRawCount = 0;
+    $providerRecognizedCount = 0;
+    $providerNormalizedCount = 0;
+    $productServiceReturnedCount = 0;
+    $providerReturnedCount = 0;
     $warnings = array();
     $items = array();
 
     foreach ($providerResults as $source => $providerResult) {
         if (empty($providerResult['success'])) {
             $providerFailures++;
+            if ($providerErrorType === null) $providerErrorType = isset($providerResult['error_type']) ? $providerResult['error_type'] : 'provider_request_failed';
             $warnings[] = $source . ' search failed: ' . (
                 isset($providerResult['message'])
                     ? $providerResult['message']
@@ -102,7 +175,14 @@ try {
             continue;
         }
 
-        foreach (isset($providerResult['products']) ? $providerResult['products'] : array() as $item) {
+        if (isset($providerResult['raw_result_count']) && is_numeric($providerResult['raw_result_count'])) $providerRawCount += (int)$providerResult['raw_result_count'];
+        if (isset($providerResult['recognized_result_count']) && is_numeric($providerResult['recognized_result_count'])) $providerRecognizedCount += (int)$providerResult['recognized_result_count'];
+        if (isset($providerResult['normalized_before_filtering_count']) && is_numeric($providerResult['normalized_before_filtering_count'])) $providerNormalizedCount += (int)$providerResult['normalized_before_filtering_count'];
+        $providerProducts = isset($providerResult['products']) && is_array($providerResult['products']) ? $providerResult['products'] : array();
+        $providerReturnedCount += count($providerProducts);
+        if (isset($providerResult['product_service_returned_count']) && is_numeric($providerResult['product_service_returned_count'])) $productServiceReturnedCount += (int)$providerResult['product_service_returned_count'];
+
+        foreach ($providerProducts as $item) {
             if (!is_array($item)) {
                 continue;
             }
@@ -119,7 +199,9 @@ try {
         http_response_code(502);
         echo json_encode(array(
             'success' => false,
-            'message' => implode(' ', $warnings)
+            'message' => implode(' ', $warnings),
+            'error_type' => $providerErrorType ? $providerErrorType : 'provider_request_failed',
+            'status' => $providerErrorType === 'quota_exhausted' ? 'local_quota_exhausted' : ($providerErrorType === 'missing_credentials' ? 'not_configured' : 'provider_request_failed')
         ), JSON_UNESCAPED_SLASHES);
         exit;
     }
@@ -218,7 +300,7 @@ try {
             'location' => marketplace_value(isset($item['location']) ? $item['location'] : ''),
             'in_stock' => !empty($item['in_stock']),
             'url' => marketplace_value(isset($item['url']) ? $item['url'] : ''),
-            'source' => marketplace_value(isset($item['source']) ? $item['source'] : '', 'Lazada'),
+            'source' => marketplace_value(isset($item['source']) ? $item['source'] : '', 'SearchApi'),
             'lazmall' => !empty($badges['lazmall']),
             'free_shipping' => !empty($badges['free_shipping']),
             'flash_sale' => !empty($badges['flash_sale']),
@@ -248,11 +330,32 @@ try {
         'page' => $page,
         'count' => count($products),
         'warnings' => $warnings,
+        'provider' => isset($providerName) ? $providerName : ProviderValidation::$defaultMarketplaceProvider,
+        'status' => count($products) > 0 ? 'products_returned' : (count($items) > 0 || $providerReturnedCount > 0 || $providerRawCount > 0 ? 'products_removed_by_filters' : 'provider_returned_zero_products'),
+        'error_type' => null,
+        'provider_raw_result_count' => $providerRawCount,
+        'provider_recognized_count' => $providerRecognizedCount,
+        'provider_normalized_count' => $providerNormalizedCount,
+        'product_service_returned_count' => $productServiceReturnedCount,
+        'provider_returned_count' => $providerReturnedCount,
+        'endpoint_returned_count' => count($products),
+        'applied_filters' => array(
+            'brand' => $brandFilter,
+            'max_budget' => $maxBudget,
+            'page' => $page,
+            'country_code' => isset($_GET['country_code']) ? $_GET['country_code'] : 'PH',
+            'query' => $searchKeyword
+        ),
+        'diagnostics' => array(
+            'raw_result_count' => count($items),
+            'normalized_result_count' => count($products),
+            'provider_warnings' => $warnings
+        ),
         'products' => $products
     ), JSON_UNESCAPED_SLASHES);
 
 } catch (Exception $error) {
-    error_log('Marketplace search error: ' . $error->getMessage());
+    error_log('Marketplace search error.');
 
     http_response_code(500);
 

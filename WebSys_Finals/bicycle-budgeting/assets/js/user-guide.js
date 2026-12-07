@@ -29,15 +29,14 @@ document.addEventListener('DOMContentLoaded', function () {
     var builderSteps = [
         { target: '[data-guide="builder-bike-type"]', screen: 'type', title: 'Choose a Bicycle Type', text: 'Choose the type of bicycle. The available components depend on this selection.' },
         { target: '[data-guide="builder-details"]', screen: 'type', title: 'Enter Bicycle Details', text: 'Add a bicycle name, plan name, optional brand and model, and the budget for this build. Adjust a saved plan budget from Build Budget.' },
-        { target: '[data-guide="builder-2d-model"]', screen: 'model', title: 'Select Parts on the 2D Bicycle', text: 'Choose a component by selecting its marker on the illustration or its matching item in the component list. Selected parts remain in your build.' },
-        { target: '[data-guide="builder-assembly-stages"]', screen: 'model', title: 'Assembly Stages and Part Counts', text: 'Each stage shows how many parts are selected. Green stages are complete and can be opened directly; locked stages stay unavailable until their requirements are met.' },
-        { target: '[data-guide="builder-component-list"]', screen: 'model', title: 'Choose a Component', text: 'Select any visible component here to search for compatible product listings. You can skip other components and return later.' },
-        { target: '[data-guide="builder-search-keyword"]', screen: 'search', title: 'Search for a Part', text: 'Enter product keywords to search for a part for the component you selected.' },
-        { target: '[data-guide="builder-search-filter"]', screen: 'search', title: 'Filter Your Search', text: 'Choose whether to filter by brand or maximum budget, then enter the matching filter value.' },
-        { target: '[data-guide="builder-results"]', screen: 'search', title: 'Compare Search Results', text: 'Review product details and prices. Select a listing to review it before adding it to your build.' },
-        { target: '[data-guide="builder-confirm-actions"]', screen: 'confirm', title: 'Confirm a Selected Part', text: 'After checking the product and any fit warnings, add it to your bicycle or cancel and choose another listing.' },
-        { target: '[data-guide="builder-review-summary"]', screen: 'review', title: 'Review Your Build', text: 'Check the bicycle type, plan budget, selected parts, estimated total, and remaining budget before saving. Open Review Build from the build screen to reach this review.' },
-        { target: '[data-guide="builder-save"]', screen: 'review', title: 'Save Your Build', text: 'Save the new plan or update the existing plan here. Required information is checked when you save.' }
+        { target: '[data-guide="builder-assembly-stages"]', screen: 'model', title: 'Build & Customize Studio', text: 'The left panel shows required, optional, selected, and locked components. Completed components stay available so you can return and change them.' },
+        { target: '#studioBudgetCard', screen: 'model', title: 'Live Budget Tracker', text: 'Monitor your original budget, selected-part total, remaining funds, component count, and budget usage ring while you build.' },
+        { target: '[data-guide="builder-2d-model"]', screen: 'model', title: 'Preview Your Bicycle', text: 'Select components only from the left navigation. The existing 2D bicycle stays visible and highlights the selected component.' },
+        { target: '[data-guide="builder-search-keyword"]', screen: 'model', title: 'Find Parts for This Component', text: 'Search marketplace listings for the selected component. Results and prices come from the connected providers.' },
+        { target: '[data-guide="builder-search-filter"]', screen: 'model', title: 'Filter Your Search', text: 'Filter by brand or maximum price, then use Budget Fit to show all, within-budget, or over-budget listings.' },
+        { target: '[data-guide="builder-results"]', screen: 'model', title: 'Compare and Select Parts', text: 'Review real listing details, prices, compatibility notes, and specifications. Over-budget selections require confirmation; compare up to three options.' },
+        { target: '[data-guide="builder-review-summary"]', screen: 'review', title: 'Review Your Build', text: 'Check the bicycle type, plan budget, selected parts, estimated total, fit notes, and remaining budget.' },
+        { target: '[data-guide="builder-save"]', screen: 'save', title: 'Save Your Creation', text: 'Save a new plan or update the existing plan. Its current parts and budget are stored using the existing plan workflow.' }
     ];
 
     var expensesSteps = [
@@ -151,6 +150,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function showBuilderScreen(screenName) {
         if (!screenName) {
+            return;
+        }
+        if (typeof window.showBicycleBuilderStep === 'function') {
+            window.showBicycleBuilderStep(screenName);
             return;
         }
         Array.prototype.forEach.call(document.querySelectorAll('.builder-screen'), function (screen) {

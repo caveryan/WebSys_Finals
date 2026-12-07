@@ -32,8 +32,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const bb = p.bb;
         const seat = p.seat;
         const head = p.head;
-        const markerNodes = [...targetSvg.querySelectorAll('.bike-part-marker')];
-
         const spokeSet = (x, y, r) => {
             let paths = '';
             for (let i = 0; i < 12; i++) {
@@ -62,7 +60,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const wheel = (x, side) => `<g data-component="${side}_tire"><circle cx="${x}" cy="255" r="${radius}" class="model-tire" style="stroke-width:${p.tire}px"/><g class="model-treads">${treadSet(x,255,radius)}</g></g><g data-component="wheelset"><circle cx="${x}" cy="255" r="${inner}" class="model-rim"/><g class="model-spokes">${spokeSet(x,255,inner)}</g><circle cx="${x}" cy="255" r="7" class="model-hub"/></g>`;
 
         let html = `<style>
-        .model-tire{fill:none;stroke:#101d2b;stroke-linecap:round}.model-treads path{stroke:#5b7080;stroke-width:2.1;stroke-linecap:round}.model-rim{fill:none;stroke:#b3c8d5;stroke-width:3}.model-spokes path{stroke:#829aaa;stroke-width:1.5}.model-hub{fill:#d5e5ed;stroke:#203c50;stroke-width:2}.bike-frame-line{fill:none;stroke:#18c7d1;stroke-width:11;stroke-linecap:round;stroke-linejoin:round}.bike-fork-line{fill:none;stroke:#d1e3eb;stroke-width:12;stroke-linecap:round}.bike-stem-line{fill:none;stroke:#d1e3eb;stroke-width:9;stroke-linecap:round}.bike-handlebar-line{fill:none;stroke:#b8cfdb;stroke-width:9;stroke-linecap:round;stroke-linejoin:round}.bike-detail-line{fill:none;stroke:#d5e5ed;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}.bike-seatpost-line{fill:none;stroke:#d1e3eb;stroke-width:8;stroke-linecap:round}.bike-saddle-line{fill:none;stroke:#152738;stroke-width:14;stroke-linecap:round}.bike-chain-line{fill:none;stroke:#aabdc8;stroke-width:3}.bike-crank-ring{fill:none;stroke:#d1e3eb;stroke-width:5}.bike-crank-arm{stroke:#d1e3eb;stroke-width:7;stroke-linecap:round}.bike-hinge{fill:#f2bd55;stroke:#193c50;stroke-width:4}.model-disc{fill:none;stroke:#aabdc8;stroke-width:3}.model-rack{fill:none;stroke:#d6e5eb;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}.model-bag{fill:#28576c;stroke:#e8b251;stroke-width:3}.model-box{fill:#9b633d;stroke:#f0bd6a;stroke-width:4;stroke-linejoin:round}.model-battery{fill:#244d68;stroke:#45d5e6;stroke-width:4}.model-motor{fill:#244d68;stroke:#45d5e6;stroke-width:5}.model-fender{fill:none;stroke:#637f91;stroke-width:7;stroke-linecap:round}.model-peg{stroke:#e8b251;stroke-width:8;stroke-linecap:round}.model-shock{fill:none;stroke:#e8b251;stroke-width:6;stroke-linecap:round}.model-extra{fill:none;stroke:#e8b251;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}.bike-part-marker{cursor:pointer}.bike-marker-circle{fill:#102d47;stroke:#08b9d0;stroke-width:3}.bike-marker-text{fill:#fff;font-size:12px;font-weight:900;text-anchor:middle}.bike-marker-warning{display:none;fill:#e8a027}.bike-marker-warning-text{display:none;fill:#fff;font-size:10px;text-anchor:middle}.bike-part-marker.has-fit-warning .bike-marker-warning,.bike-part-marker.has-fit-warning .bike-marker-warning-text{display:block}
+        .model-tire{fill:none;stroke:#101d2b;stroke-linecap:round}.model-treads path{stroke:#5b7080;stroke-width:2.1;stroke-linecap:round}.model-rim{fill:none;stroke:#b3c8d5;stroke-width:3}.model-spokes path{stroke:#829aaa;stroke-width:1.5}.model-hub{fill:#d5e5ed;stroke:#203c50;stroke-width:2}.bike-frame-line{fill:none;stroke:#18c7d1;stroke-width:11;stroke-linecap:round;stroke-linejoin:round}.bike-fork-line{fill:none;stroke:#d1e3eb;stroke-width:12;stroke-linecap:round}.bike-stem-line{fill:none;stroke:#d1e3eb;stroke-width:9;stroke-linecap:round}.bike-handlebar-line{fill:none;stroke:#b8cfdb;stroke-width:9;stroke-linecap:round;stroke-linejoin:round}.bike-detail-line{fill:none;stroke:#d5e5ed;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}.bike-seatpost-line{fill:none;stroke:#d1e3eb;stroke-width:8;stroke-linecap:round}.bike-saddle-line{fill:none;stroke:#152738;stroke-width:14;stroke-linecap:round}.bike-chain-line{fill:none;stroke:#aabdc8;stroke-width:3}.bike-crank-ring{fill:none;stroke:#d1e3eb;stroke-width:5}.bike-crank-arm{stroke:#d1e3eb;stroke-width:7;stroke-linecap:round}.bike-hinge{fill:#f2bd55;stroke:#193c50;stroke-width:4}.model-disc{fill:none;stroke:#aabdc8;stroke-width:3}.model-rack{fill:none;stroke:#d6e5eb;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}.model-bag{fill:#28576c;stroke:#e8b251;stroke-width:3}.model-box{fill:#9b633d;stroke:#f0bd6a;stroke-width:4;stroke-linejoin:round}.model-battery{fill:#244d68;stroke:#45d5e6;stroke-width:4}.model-motor{fill:#244d68;stroke:#45d5e6;stroke-width:5}.model-fender{fill:none;stroke:#637f91;stroke-width:7;stroke-linecap:round}.model-peg{stroke:#e8b251;stroke-width:8;stroke-linecap:round}.model-shock{fill:none;stroke:#e8b251;stroke-width:6;stroke-linecap:round}.model-extra{fill:none;stroke:#e8b251;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
         </style>`;
 
         html += '<g class="bike-wheel-guides"><circle cx="' + rear + '" cy="255" r="' + radius + '" fill="none" stroke="#94b4c2" stroke-width="2.5" stroke-dasharray="8 8"/><circle cx="' + front + '" cy="255" r="' + radius + '" fill="none" stroke="#94b4c2" stroke-width="2.5" stroke-dasharray="8 8"/></g>';
@@ -101,46 +99,6 @@ document.addEventListener('DOMContentLoaded', () => {
         if (p.fender) html += `<g>${line(`M${rear-65} 195 Q${rear} 140 ${rear+65} 195 M${front-65} 195 Q${front} 140 ${front+65} 195`,'model-fender')}</g>`;
 
         targetSvg.innerHTML = html;
-        markerNodes.forEach(node => targetSvg.appendChild(node));
-
-        const markerPositions = {
-            frame: [(seat[0] + head[0]) / 2, (seat[1] + head[1]) / 2 + 34],
-            fork: [head[0] + (front - head[0]) * .68, head[1] + (255 - head[1]) * .68 + 15],
-            handlebar: p.drop ? [head[0] + 62, head[1] - 24] : [head[0] + 48, head[1] - 58],
-            stem: [head[0] + 20, head[1] - 35],
-            headset: [head[0] - 19, head[1] + 24],
-            grips: p.drop ? [head[0] + 82, head[1] + 17] : [head[0] + 88, head[1] - 23],
-            saddle: [seat[0] - 8, seat[1] - 55],
-            seatpost: [seat[0] + 22, seat[1] - 20],
-            seat_clamp: [seat[0] + 39, seat[1] - 28],
-            wheelset: [front + radius * .53, 255 + radius * .73],
-            front_tire: [front + radius * .70, 255 - radius * .68],
-            rear_tire: [rear - radius * .70, 255 - radius * .68],
-            crankset: [bb[0] + 43, bb[1] + 34],
-            bottom_bracket: [bb[0] - 28, bb[1] - 12],
-            pedals: [bb[0] + 76, bb[1] + 58],
-            chain: [(rear + bb[0]) / 2, bb[1] + 30],
-            cassette: [rear + 24, 255 + 20],
-            shifter: p.drop ? [head[0] + 45, head[1] + 30] : [head[0] + 32, head[1] - 12],
-            front_derailleur: [bb[0] + 50, bb[1] - 37],
-            rear_derailleur: [rear + 17, 255 + radius * .50],
-            front_brake: [front - radius * .83, 255 - radius * .76],
-            rear_brake: [rear + radius * .83, 255 - radius * .76],
-            motor: [bb[0] + 20, bb[1] - 67],
-            battery: [bb[0] + 10, bb[1] - 108],
-            controller: [head[0] + 72, head[1] - 70],
-            cargo_rack: p.cargo ? [505, 80] : [rear + 43, 116]
-        };
-
-        markerNodes.forEach(node => {
-            const key = node.dataset.component;
-            const point = markerPositions[key];
-            if (!point) return;
-            const x = Math.max(18, Math.min(682, point[0]));
-            const y = Math.max(20, Math.min(370, point[1]));
-            node.setAttribute('transform', `translate(${x} ${y})`);
-        });
-
         const config = window.BICYCLE_BUILDER || {};
         const allowedParts = new Set((config.bikeComponentMap && config.bikeComponentMap[type]) || Object.keys(config.components || {}));
         const selectedParts = (config.initial && config.initial.parts) || {};
