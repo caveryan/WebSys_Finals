@@ -194,7 +194,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                             }
                                         }
                                     }
-
                                     set_flash('success', 'Your profile picture has been updated.');
                                     redirect('account.php?section=picture');
                                 } else {

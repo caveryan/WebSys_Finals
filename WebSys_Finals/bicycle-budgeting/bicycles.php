@@ -491,7 +491,7 @@ require __DIR__ . '/includes/header.php';
             if (!confirm('Are you sure you want to delete this build plan? Its selected parts and unused bicycle profile will also be deleted.')) {
                 event.preventDefault();
             }
-        });
+        })
     });
 
     showAllPlans();

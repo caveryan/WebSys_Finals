@@ -125,7 +125,6 @@ body.login-screen{background:#071c30}
 .login-card-divider{margin:9px 0}
 }
 </style>
-
 <section class="login-page">
     <div class="login-decoration login-decoration-one"></div>
     <div class="login-decoration login-decoration-two"></div>

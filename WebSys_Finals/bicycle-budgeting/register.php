@@ -125,7 +125,6 @@ require __DIR__ . '/includes/header.php';
                 <label for="email">Email Address</label>
                 <input id="email" type="email" name="email" placeholder="Enter your email address" required maxlength="190" autocomplete="email" value="<?= h(isset($_POST['email']) ? $_POST['email'] : '') ?>">
             </div>
-
             <div class="register-field">
                 <label for="password">Password</label>
                 <div class="register-password-field">

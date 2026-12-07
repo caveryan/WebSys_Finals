@@ -5,7 +5,6 @@ if (PHP_SAPI !== 'cli') {
     http_response_code(404);
     exit;
 }
-
 fwrite(STDOUT, 'Enter a password to hash: ');
 $password = fgets(STDIN);
 

@@ -8,7 +8,6 @@ $isLogoutPage = true;
 if (!logged_in()) {
     redirect('login.php');
 }
-
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {

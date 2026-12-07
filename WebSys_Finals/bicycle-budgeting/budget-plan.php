@@ -131,7 +131,6 @@ require __DIR__ . '/includes/header.php';
         </form>
     <?php endif; ?>
 </section>
-
 <section class="content-card">
     <div class="section-heading"><div><h2>Your Bike Plan Budgets</h2><p>Current allocated budget for each saved plan.</p></div></div>
     <?php if (!$plans): ?>

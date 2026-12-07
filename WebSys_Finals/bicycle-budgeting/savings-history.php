@@ -89,5 +89,4 @@ require __DIR__ . '/includes/header.php';
         </div>
     <?php endif; ?>
 </section>
-
 <?php require __DIR__ . '/includes/footer.php'; ?>

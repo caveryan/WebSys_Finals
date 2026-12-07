@@ -2,7 +2,6 @@
 
 error_reporting(E_ALL);
 ini_set('display_errors', '1');
-
 $root = dirname(dirname(dirname(__DIR__)));
 require_once $root . '/api/providers/product/ProductProvider.php';
 require_once $root . '/api/providers/product/AbstractProductProvider.php';
